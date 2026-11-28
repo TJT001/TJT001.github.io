@@ -1,0 +1,98 @@
+media:
+  - name: post_images
+    label: 文章图片
+    input: assets/posts
+    output: /assets/posts
+    categories: [image]
+    rename: safe
+
+content:
+  - name: posts
+    label: 博客文章
+    type: collection
+    path: _posts
+    format: yaml-frontmatter
+    subfolders: false
+    filename:
+      template: "{year}-{month}-{day}-{primary}.md"
+      field: false
+    view:
+      fields: [title, date, updated, tags, publish, pin]
+      primary: title
+      sort: [date, updated, title]
+      search: [title, description, tags, categories]
+      default:
+        sort: date
+        order: desc
+    fields:
+      - name: title
+        label: 标题
+        type: string
+        required: true
+
+      - name: description
+        label: 摘要
+        type: text
+        description: 显示在文章列表中，也会用于 SEO 描述。
+
+      - name: date
+        label: 发布日期
+        type: date
+        required: true
+        options:
+          format: yyyy-MM-dd
+
+      - name: updated
+        label: 更新日期
+        type: date
+        options:
+          format: yyyy-MM-dd
+
+      - name: tags
+        label: 标签
+        type: string
+        list: true
+
+      - name: categories
+        label: 分类
+        type: string
+        list: true
+
+      - name: publish
+        label: 发布
+        type: boolean
+        default: true
+
+      - name: draft
+        label: 草稿
+        type: boolean
+        default: false
+
+      - name: pin
+        label: 置顶
+        type: boolean
+        default: false
+
+      - name: mermaid
+        label: 包含 Mermaid 图表
+        type: boolean
+        default: false
+
+      - name: type
+        type: string
+        hidden: true
+        default: output
+
+      - name: status
+        type: string
+        hidden: true
+        default: published
+
+      - name: body
+        label: 正文
+        type: rich-text
+        required: true
+        options:
+          format: markdown
+          media: post_images
+          switcher: true
