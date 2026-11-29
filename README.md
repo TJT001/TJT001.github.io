@@ -1,4 +1,4 @@
-# TJT001 的知识博客
+# TJT001 的安全笔记
 
 基于 [Jekyll Theme Chirpy](https://github.com/cotes2020/jekyll-theme-chirpy) 构建，通过 GitHub Actions 部署到 GitHub Pages。
 
