@@ -11,5 +11,10 @@ description: 安全研究与技术笔记
 
 ## 文章
 
-- [[posts/obsidian-to-github-pages|从 Obsidian 到 GitHub Pages：本博客的搭建过程]]
-- [[posts/chrome-exploit-history-part1|漫谈 Chrome 漏洞利用技术的发展演进史（Part 1）]]
+### Chrome
+
+- [[chrome/chrome-exploit-history-part1|漫谈 Chrome 漏洞利用技术的发展演进史（Part 1）]]
+
+### 其他
+
+- [[other/obsidian-to-github-pages|从 Obsidian 到 GitHub Pages：本博客的搭建过程]]
