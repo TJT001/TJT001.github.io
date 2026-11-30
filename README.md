@@ -1,17 +1,32 @@
-# Quartz v5
+# TJT001 的安全笔记
 
-> “[One] who works with the door open gets all kinds of interruptions, but [they] also occasionally gets clues as to what the world is and what might be important.” — Richard Hamming
+个人安全研究与技术笔记站点，使用 [Quartz](https://quartz.jzhao.xyz/) 构建，托管于 GitHub Pages。
 
-Quartz is a set of tools that helps you publish your [digital garden](https://jzhao.xyz/posts/networked-thought) and notes as a website for free.
+- 线上地址：https://tjt001.github.io/
+- 默认分支：`quartz`
 
-🔗 Read the documentation and get started: https://quartz.jzhao.xyz/
+## 内容结构
 
-[Join the Discord Community](https://discord.gg/cRFFHYye7t)
+```
+content/
+├── index.md      # 首页
+├── about.md      # 关于
+├── chrome/       # Chrome 漏洞利用相关文章
+├── other/        # 其他文章
+├── assets/       # 文章配图（按文章 slug 分目录）
+└── images/       # 站点横幅、头像等
+```
 
-## Sponsors
+## 本地预览
 
-<p align="center">
-  <a href="https://github.com/sponsors/jackyzha0">
-    <img src="https://cdn.jsdelivr.net/gh/jackyzha0/jackyzha0/sponsorkit/sponsors.svg" />
-  </a>
-</p>
+需要 Node.js 24+。
+
+```bash
+npm ci
+npx quartz build --serve   # http://localhost:8080
+```
+
+## 部署
+
+推送到 `quartz` 分支即由 GitHub Actions 自动构建并发布到 GitHub Pages，
+工作流见 `.github/workflows/deploy.yml`。
