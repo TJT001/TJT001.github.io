@@ -1,6 +1,9 @@
 name: Deploy Quartz site to GitHub Pages
 
 on:
+  push:
+    branches:
+      - quartz
   workflow_dispatch:
 
 permissions:
