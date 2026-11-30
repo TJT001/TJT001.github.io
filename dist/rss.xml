@@ -1,0 +1,792 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>TJT001 的安全笔记</title><description>安全研究与技术笔记</description><link>https://tjt001.github.io/</link><language>zh_CN</language><item><title>漫谈 Chrome 漏洞利用技术的发展演进史（Part 1）</title><link>https://tjt001.github.io/posts/chrome-exploit-history-part1/</link><guid isPermaLink="true">https://tjt001.github.io/posts/chrome-exploit-history-part1/</guid><description>Chrome 漏洞利用技术发展演进史（Part 1）</description><pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate><content:encoded>&lt;p&gt;Chrome 漏洞利用（Chrome Exploitation）是现代浏览器安全研究中最重要的技术方向之一。它不仅涉及浏览器自身的漏洞，还涉及 JavaScript 引擎、操作系统内存管理、进程隔离、IPC 通信、GPU、操作系统内核等多个安全边界。
+如果从安全研究和漏洞利用技术的角度来看，Chrome 的发展史实际上就是一场持续升级的攻防博弈：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;早期：利用 JavaScript 引擎的内存破坏漏洞，实现浏览器进程内代码执行。&lt;/li&gt;
+&lt;li&gt;中期：绕过 DEP、ASLR、CFG 等操作系统安全缓解机制。&lt;/li&gt;
+&lt;li&gt;随后：突破 Chrome Sandbox，实现从 Renderer 到 Browser 或操作系统的逃逸。&lt;/li&gt;
+&lt;li&gt;现代：利用多个漏洞组成 Exploit Chain，完成 Renderer RCE、Sandbox Escape，甚至 Kernel Privilege Escalation。&lt;/li&gt;
+&lt;li&gt;当前：V8 JIT、WebAssembly、垃圾回收、共享内存、跨进程通信及硬件安全机制成为重要研究方向。
+有一个概念需要先明确：
+&lt;strong&gt;Chrome 漏洞（Vulnerability）不等于 Chrome 漏洞利用（Exploit）。&lt;/strong&gt;
+一个漏洞可能只能造成崩溃，而一个完整的利用链需要将漏洞转化为可控的内存状态、执行能力，并跨越必要的安全边界。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;一、先理解 Chrome 的安全架构&lt;/h2&gt;
+&lt;p&gt;研究 Chrome Exploitation，首先要理解 Chrome 的多进程架构。因为 Chrome 的安全机制决定了漏洞利用的难度和最终影响范围。&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://projectzero.google/2020/02/escaping-chrome-sandbox-with-ridl.html&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-01.jpg&quot; alt=&quot;Escaping the Chrome Sandbox with RIDL - Project Zero|854&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;h3&gt;1. Chrome 的主要进程&lt;/h3&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;进程&lt;/th&gt;
+&lt;th&gt;主要职责&lt;/th&gt;
+&lt;th&gt;安全研究价值&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;Browser Process&lt;/td&gt;
+&lt;td&gt;浏览器核心管理、标签页管理、权限控制&lt;/td&gt;
+&lt;td&gt;高价值攻击目标&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Renderer Process&lt;/td&gt;
+&lt;td&gt;Blink 页面渲染、JavaScript 执行&lt;/td&gt;
+&lt;td&gt;传统 Web 漏洞主要入口&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;GPU Process&lt;/td&gt;
+&lt;td&gt;GPU 加速、图形渲染&lt;/td&gt;
+&lt;td&gt;图形驱动和 IPC 攻击面&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Network Service&lt;/td&gt;
+&lt;td&gt;网络请求、协议处理&lt;/td&gt;
+&lt;td&gt;网络协议解析攻击面&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Utility Process&lt;/td&gt;
+&lt;td&gt;音视频、数据处理等&lt;/td&gt;
+&lt;td&gt;独立服务攻击面&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;其中，Renderer Process 是传统浏览器漏洞利用最重要的入口，当用户访问恶意网页时，攻击者通常首先尝试在 Renderer 中触发漏洞。
+但 Renderer 受到 Sandbox 限制：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;无法任意访问本地文件。&lt;/li&gt;
+&lt;li&gt;无法任意启动系统进程。&lt;/li&gt;
+&lt;li&gt;无法直接访问大量系统资源。&lt;/li&gt;
+&lt;li&gt;无法自由操作其他进程的内存。&lt;/li&gt;
+&lt;li&gt;受到操作系统权限和 Chrome 自身 IPC 安全机制的双重限制。
+因此，现代 Chrome 利用通常需要解决两个不同的问题：&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-00.png&quot; alt=&quot;&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;这是典型的多阶段利用模型，并非每个 Chrome 漏洞都能完成全部阶段。理解这套架构之后，再看 Chrome 漏洞利用技术的历史，就会非常清晰。&lt;/p&gt;
+&lt;h2&gt;二、Chrome 漏洞利用的历史演进&lt;/h2&gt;
+&lt;p&gt;我把整个发展过程划分为六个阶段。这里的时间线不是说某种技术在某一年突然出现，而是指当时最具代表性的攻击方式和攻防重点。&lt;/p&gt;
+&lt;h3&gt;第一阶段：2008-2012 年--浏览器内存破坏与早期沙箱突破&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;(早期浏览器 Exploitation)&lt;/code&gt;
+&lt;a href=&quot;https://www.slideshare.net/slideshow/wt4072-rendering-web-content-at-60fps-by-vangelis-kokkevis-antoine-labour-and-brian-salomon/28535210&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-02.jpg&quot; alt=&quot;WT-4072, Rendering Web Content at 60fps, by Vangelis Kokkevis, Antoine Labour and Brian Salomon | PDF|864&quot; /&gt;&lt;/a&gt;
+&lt;a href=&quot;https://news.softpedia.com/news/Pinkie-Pie-Pwns-Chrome-for-the-Second-Time-to-Get-60-000-298383.shtml&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-03.jpg&quot; alt=&quot;Pinkie Pie Pwns Chrome for the Second Time to Get $60,000 - Softpedia|865&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;这是 Chrome 安全架构和早期漏洞利用技术形成的阶段，Chrome 从设计之初就采用多进程架构和沙箱机制，这使它与当时许多传统浏览器存在明显区别。
+早期攻击研究主要围绕以下漏洞类型：
+&lt;strong&gt;1. 内存破坏漏洞&lt;/strong&gt;
+主要集中在：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Heap Buffer Overflow：堆缓冲区溢出。&lt;/li&gt;
+&lt;li&gt;Integer Overflow：整数溢出。&lt;/li&gt;
+&lt;li&gt;Use-After-Free（UAF）：释放后使用。&lt;/li&gt;
+&lt;li&gt;Type Confusion：类型混淆。&lt;/li&gt;
+&lt;li&gt;Out-of-Bounds Access：越界访问。
+&lt;strong&gt;2. JavaScript 引擎漏洞&lt;/strong&gt;
+Chrome 使用 V8 执行 JavaScript，V8 的优化编译器、对象布局、数组元素表示和垃圾回收机制，都可能引入内存安全问题。早期研究者开始探索如何将 JavaScript 层面的异常行为转化成底层内存破坏。
+&lt;strong&gt;3. Sandbox Escape&lt;/strong&gt;
+这一时期最值得关注的事件是 2012 年 Pwnium 2，Pinkie Pie 展示了一个完整 Chrome 利用链：&lt;/li&gt;
+&lt;/ul&gt;
+&lt;ol&gt;
+&lt;li&gt;利用 WebKit SVG 漏洞攻破 Renderer。&lt;/li&gt;
+&lt;li&gt;利用 IPC 层的另一个漏洞突破 Chrome Sandbox。&lt;/li&gt;
+&lt;li&gt;最终实现完整 Chrome 利用。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;这次攻击获得了 6 万美元奖励。
+它的重要意义在于：攻击者证明了浏览器内存漏洞和 IPC 漏洞可以组合成完整的沙箱逃逸链。[&lt;a href=&quot;https://blog.chromium.org/2012/10/pwnium-2-results-and-wrap-up_10.html?version=published%253Fvisited%3Dtrue&amp;amp;utm_source=chatgpt.com&quot;&gt;Chromium Blog: Pwnium 2: results and wrap-up&lt;/a&gt;]&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;这一阶段的技术特点：&lt;/strong&gt;&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;研究方向&lt;/th&gt;
+&lt;th&gt;核心目标&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;Heap Exploitation&lt;/td&gt;
+&lt;td&gt;控制堆内存状态&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;V8 Exploitation&lt;/td&gt;
+&lt;td&gt;将 JS 行为转化为内存破坏&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;IPC Exploitation&lt;/td&gt;
+&lt;td&gt;寻找跨进程边界的安全问题&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Sandbox Escape&lt;/td&gt;
+&lt;td&gt;从 Renderer 逃逸到更高权限进程&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;这一时期奠定了后来 Chrome Exploit Chain 的基本模式。&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;h3&gt;第二阶段：2013-2016 年--现代浏览器 Exploit 技术成熟&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;(现代内存利用技术形成)&lt;/code&gt;
+&lt;a href=&quot;https://news.softpedia.com/news/Pinkie-Pie-Pwns-Chrome-for-the-Second-Time-to-Get-60-000-298383.shtml&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-03.jpg&quot; alt=&quot;Pinkie Pie Pwns Chrome for the Second Time to Get $60,000 - Softpedia&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://www.fhinkel.rocks/posts/Understanding-V8-s-Bytecode&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-04.jpg&quot; alt=&quot;Understanding V8&apos;s Bytecode|650&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://www.slideshare.net/slideshow/bypassing-dep-using-rop/153236748&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-05.jpg&quot; alt=&quot;Bypassing DEP using ROP | PPTX|653&quot; /&gt;&lt;/a&gt;
+&lt;a href=&quot;https://www.zerodayinitiative.com/blog/2023/1/11/announcing-pwn2own-vancouver-for-2023&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-06.jpg&quot; alt=&quot;Zero Day Initiative — Announcing Pwn2Own Vancouver for 2023|637&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;这一阶段的核心变化是：&lt;strong&gt;攻击者不再满足于触发内存破坏，而是开始系统性研究如何绕过操作系统和浏览器的安全缓解机制。&lt;/strong&gt;&lt;/p&gt;
+&lt;h4&gt;1. 从简单内存破坏到 Exploit Primitive&lt;/h4&gt;
+&lt;p&gt;漏洞利用研究开始强调 &lt;code&gt;Primitive&lt;/code&gt;（原语）。
+常见的原语包括：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Primitive&lt;/th&gt;
+&lt;th&gt;含义&lt;/th&gt;
+&lt;th&gt;利用价值&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;Address Leak&lt;/td&gt;
+&lt;td&gt;地址泄露&lt;/td&gt;
+&lt;td&gt;降低 ASLR 的保护效果&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Arbitrary Read&lt;/td&gt;
+&lt;td&gt;任意地址读取&lt;/td&gt;
+&lt;td&gt;读取对象、指针和内存布局&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Arbitrary Write&lt;/td&gt;
+&lt;td&gt;任意地址写入&lt;/td&gt;
+&lt;td&gt;修改关键数据&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Type Confusion&lt;/td&gt;
+&lt;td&gt;类型混淆&lt;/td&gt;
+&lt;td&gt;造成对象解释错误&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;UAF&lt;/td&gt;
+&lt;td&gt;释放后使用&lt;/td&gt;
+&lt;td&gt;利用对象生命周期错误&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;OOB&lt;/td&gt;
+&lt;td&gt;越界访问&lt;/td&gt;
+&lt;td&gt;访问对象边界之外的内存&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;需要注意：这些原语并不是每个漏洞都能提供的，而且原语的权限和范围也可能受到沙箱或其他隔离机制限制。&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;h4&gt;2. ASLR、DEP 成为重点&lt;/h4&gt;
+&lt;p&gt;当时的利用技术必须面对两个重要机制：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;ASLR（Address Space Layout Randomization）：随机化内存布局。&lt;/li&gt;
+&lt;li&gt;DEP / NX（Data Execution Prevention）：阻止在不可执行内存中执行代码。
+攻击者开始研究：&lt;/li&gt;
+&lt;li&gt;信息泄露与地址随机化绕过。&lt;/li&gt;
+&lt;li&gt;ROP（Return-Oriented Programming）。&lt;/li&gt;
+&lt;li&gt;JIT 内存管理与代码执行限制。&lt;/li&gt;
+&lt;li&gt;堆布局可预测性与对象生命周期。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h4&gt;3. Flash 成为重要攻击目标&lt;/h4&gt;
+&lt;p&gt;在这一时期，Chrome 的攻击面并不只有 V8 和 Blink，Flash 插件曾经是非常重要的漏洞入口。浏览器和操作系统的插件隔离机制也成为攻击链研究对象。
+Google 后来逐步限制 Flash 的自动运行，并在 Chrome 88（2021 年 1 月）中移除了 Flash 支持。
+这导致攻击研究逐渐转向浏览器自身的 JavaScript 引擎和渲染组件。[&lt;a href=&quot;https://security.googleblog.com/2022/03/whats-up-with-in-wild-exploits-plus.html?m=1&amp;amp;utm_source=chatgpt.com&quot;&gt;Google Online Security Blog: What&apos;s up with in-the-wild exploits? Plus, what we&apos;re doing about it.&lt;/a&gt;]
+这一阶段最重要的变化：**从单纯寻找漏洞，转向寻找漏洞之后可以获得什么能力，以及这些能力如何绕过安全缓解机制。&lt;/p&gt;
+&lt;h3&gt;第三阶段：2017-2019 年--V8 JIT 成为核心攻击面&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;(V8 Exploitation 兴起)&lt;/code&gt;
+&lt;a href=&quot;https://valerii-udodov.com/posts/web-browser-anatomy/&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-07.jpg&quot; alt=&quot;Web Browser Anatomy – Val&apos;s Tech Blog&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://s1r1us.ninja/posts/v8-rca/&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-08.jpg&quot; alt=&quot;V8 CVE-2021-21224 Renderer RCE Root Cause Analysis | s1r1us Blog|625&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://mem2019.github.io/jekyll/update/2019/09/05/Problems-About-Expm1.html&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-09.jpg&quot; alt=&quot;Problems about Math.Expm1 Bug in V8|628&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://ctf-wiki.org/pwn/browser/chrome/js-engine/history/&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-10.jpg&quot; alt=&quot;V8 Design History - CTF Wiki|639&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://jhalon.github.io/chrome-browser-exploitation-2/&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-11.jpg&quot; alt=&quot;Chrome Browser Exploitation, Part 2: Introduction to Ignition, Sparkplug and JIT Compilation via TurboFan - Jack Hacks|650&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;这是 Chrome 漏洞研究史上非常重要的转折点，研究者开始大量关注 V8 的 JIT 编译器。&lt;/p&gt;
+&lt;h4&gt;1. 为什么 JIT 是高价值攻击面？&lt;/h4&gt;
+&lt;p&gt;JavaScript 引擎需要将动态语言转换为机器码，以提高执行效率，V8 的基本执行过程可以抽象为：**JIT 优化会根据运行时类型、对象结构和执行情况做出假设。
+例如：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;一个变量通常是整数。&lt;/li&gt;
+&lt;li&gt;一个对象通常具有固定的 Shape。&lt;/li&gt;
+&lt;li&gt;一个数组通常具有某种固定的 Elements Kind。&lt;/li&gt;
+&lt;li&gt;某个对象访问不会产生别名冲突。
+如果编译器的假设与实际执行状态不一致，就可能产生类型混淆、越界读写等内存安全问题。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h4&gt;2. Crankshaft 与 TurboFan&lt;/h4&gt;
+&lt;p&gt;V8 历史上出现过多个重要的优化编译器：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;编译器&lt;/th&gt;
+&lt;th&gt;特点&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;Full-Codegen&lt;/td&gt;
+&lt;td&gt;早期机器码生成机制&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Crankshaft&lt;/td&gt;
+&lt;td&gt;早期优化编译器&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;TurboFan&lt;/td&gt;
+&lt;td&gt;新一代优化编译器&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Sparkplug&lt;/td&gt;
+&lt;td&gt;非优化快速基线编译器&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Maglev&lt;/td&gt;
+&lt;td&gt;中间层优化编译器&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Turboshaft&lt;/td&gt;
+&lt;td&gt;新一代编译器 IR 架构&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;这些编译器的变化不仅影响性能，也影响漏洞研究方向。&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;h4&gt;3. Type Confusion 成为经典利用入口&lt;/h4&gt;
+&lt;p&gt;Type Confusion 是 V8 漏洞利用中非常重要的一类问题。
+例如，编译器认为某个位置存储的是 JavaScript 对象，但运行时该位置实际上可能存储另一种类型的数据。
+&lt;strong&gt;这种错误可能造成：&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;对象指针被错误解释。&lt;/li&gt;
+&lt;li&gt;数组元素类型不匹配。&lt;/li&gt;
+&lt;li&gt;内存访问边界检查失效。&lt;/li&gt;
+&lt;li&gt;对象属性访问发生异常。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h4&gt;4. 典型案例：CVE-2017-5070&lt;/h4&gt;
+&lt;p&gt;Google Project Zero 在 2021 年发布的 Chrome 实战攻击分析中，详细介绍了这个漏洞。该漏洞涉及 Crankshaft 的别名分析问题，错误的编译器优化造成对象 Map 状态判断失效，最终产生对象指针与浮点数之间的类型混淆。
+这个案例说明：&lt;strong&gt;编译器优化正确性本身就是浏览器安全边界的一部分。&lt;/strong&gt;
+[&lt;a href=&quot;https://projectzero.google/2021/01/in-wild-series-chrome-exploits.html?utm_source=chatgpt.com&quot;&gt;In-the-Wild Series: Chrome Exploits&lt;/a&gt;]&lt;/p&gt;
+&lt;h3&gt;第四阶段：2020-2021 年--真实攻击链与 JIT Exploitation 的成熟&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;(真实世界攻击案例)&lt;/code&gt;
+&lt;a href=&quot;https://www.itnews.com.au/news/google-unravels-state-of-art-android-and-windows-exploit-chains-559699&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-12.jpg&quot; alt=&quot;Google unravels state-of-art Android and Windows exploit chains - iTnews&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://kangwoosun.github.io/v8/2024/11/25/v8_sandbox_escape.html&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-13.jpg&quot; alt=&quot;V8 Heap Sandbox Escape with Regexp - 1 | c0w5un’s blog&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://motasemhamdan.medium.com/cve-2025-10585-explained-inside-the-chrome-v8-zero-day-exploit-e886556e668c&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-14.jpg&quot; alt=&quot;CVE-2025–10585 Explained | Inside the Chrome V8 Zero-Day Exploit | by Motasem Hamdan | Medium&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://medium.com/swlh/my-take-on-chrome-sandbox-escape-exploit-chain-dbf5a616eec5&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-15.jpg&quot; alt=&quot;My Take on Chrome Sandbox Escape Exploit Chain | by Adam Jordan | The Startup | Medium&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://www.vicarius.io/vsociety/posts/out-of-bound-write-in-v8-javascript-engine-cve-2024-0517&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-16.jpg&quot; alt=&quot;Out of bound write in v8 javascript engine (CVE-2024-0517) - vsociety&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://theori.io/blog/cleanly-escaping-the-chrome-sandbox&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-17.jpg&quot; alt=&quot;Cleanly Escaping the Chrome Sandbox - Theori BLOG&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://projectzero.google/2021/03/in-wild-series-october-2020-0-day.html&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-18.jpg&quot; alt=&quot;In-the-Wild Series: October 2020 0-day discovery - Project Zero&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://fpt-is.com/goc-nhin-so/rce-trong-chrome-hacker/&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-19.jpg&quot; alt=&quot;RCE trong Chrome: Hacker chỉ cần bạn mở trang web là đủ!&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://habr.com/ru/companies/kaspersky/articles/787586/&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-20.jpg&quot; alt=&quot;Действительно ли C++ — лучший язык, чтобы выстрелить себе в ногу? / Хабр&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;这一时期，Chrome 漏洞利用技术开始出现非常明显的专业化趋势。Project Zero 对真实攻击活动的研究尤其值得学习。&lt;/p&gt;
+&lt;h4&gt;1. 2020 年攻击活动&lt;/h4&gt;
+&lt;p&gt;Project Zero 在 2020 年披露了一起复杂的真实攻击活动，攻击链涉及多个浏览器和操作系统组件。其中 Chrome 利用链的重要研究对象包括网络服务及其进程架构。
+Project Zero 的研究展示了如何从 Chrome Network Stack 的漏洞入手，理解跨进程攻击和安全边界问题。[[A day Several months in the life of Project Zero - Part 2: The Chrome exploit of suffering](https://projectzero.google/2020/02/several-months-in-life-of-part2.html]&lt;/p&gt;
+&lt;h4&gt;2. 2021 年：V8 JIT 漏洞成为实战攻击重点&lt;/h4&gt;
+&lt;p&gt;Project Zero 在《In-the-Wild Series: Chrome Exploits》中分析了一组真实攻击者使用的 Chrome 漏洞。
+其中多个漏洞都来自 V8 JIT 编译器。
+研究指出，这些漏洞有几个特点：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;可以利用编译器错误的优化假设。&lt;/li&gt;
+&lt;li&gt;能够形成比较强的内存操作原语。&lt;/li&gt;
+&lt;li&gt;不同 JIT 漏洞在利用思路上具有一定共通性。&lt;/li&gt;
+&lt;li&gt;Web Worker 可以为某些利用场景提供独立的 V8 Heap 和执行线程。
+其中涉及的 CVE-2017-5070 就是典型案例。[&lt;a href=&quot;https://projectzero.google/2021/01/in-wild-series-chrome-exploits.html?utm_source=chatgpt.com&quot;&gt;In-the-Wild Series: Chrome Exploits&lt;/a&gt;]&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h4&gt;3. PartitionAlloc 开始改变堆利用研究&lt;/h4&gt;
+&lt;p&gt;Chrome 从 89 版本开始采用 PartitionAlloc 作为重要的内存分配器。这对传统 Heap Exploitation 产生了影响。
+过去研究者经常关注：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;堆块分配与释放顺序。&lt;/li&gt;
+&lt;li&gt;相邻对象布局。&lt;/li&gt;
+&lt;li&gt;堆块重用。&lt;/li&gt;
+&lt;li&gt;释放对象的重新分配。
+PartitionAlloc 引入了更加细分的分配分区和隔离策略，使某些传统堆布局控制方法变得更加困难。但它并不意味着 UAF 或堆内存破坏不再存在。
+GitHub Security Lab 对 CVE-2021-30528 的分析，就是一个非常有代表性的案例：通过 Chrome Browser Process 中 C++ 和 Java 对象生命周期交互产生的 UAF，实现 Android Chrome 沙箱逃逸。[&lt;a href=&quot;https://github.blog/security/vulnerability-research/the-fugitive-in-java-escaping-to-java-to-escape-the-chrome-sandbox/?utm_source=chatgpt.com&quot;&gt;The fugitive in Java: Escaping to Java to escape the Chrome sandbox&lt;/a&gt;]&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;第五阶段：2022-2024 年--V8 Sandbox 与纵深防御&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;(现代 Chrome 安全机制)&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://zerosecurity.org/google-introduces-v8-sandbox-to-tackle-memory-corruption-in-chrome/14171/&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-21.jpg&quot; alt=&quot;Google Introduces V8 Sandbox to Tackle Memory Corruption in Chrome&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://ilurkinthedark.medium.com/partitionalloc-f5887d088c8e&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-22.jpg&quot; alt=&quot;PartitionAlloc. PartitionAlloc is very well documented… | by Lurkinthedark | Medium&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://www.matteomalvica.com/blog/2024/06/05/intro-v8-exploitation-maglev/&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-23.jpg&quot; alt=&quot;An Introduction to Chrome Exploitation  - Maglev Edition ::   — uf0&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://hackyboiz.github.io/2025/10/10/OUYA77/Chrome_part4/en/&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-24.jpg&quot; alt=&quot;Researchtarting Chrome Exploitation with Type Confusion 101 ^-^☆ Part 4.(EN) - hackyboiz|679&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://hackyboiz.github.io/2025/10/10/OUYA77/Chrome_part4/en/&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-25.jpg&quot; alt=&quot;Starting Chrome Exploitation with Type Confusion 101 ^-^☆ Part 4.(EN) - hackyboiz&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://medium.com/swlh/my-take-on-chrome-sandbox-escape-exploit-chain-dbf5a616eec5&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-15.jpg&quot; alt=&quot;My Take on Chrome Sandbox Escape Exploit Chain | by Adam Jordan | The Startup | Medium&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://www.helpnetsecurity.com/2018/07/13/chrome-67-spectre-protection/&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-26.jpg&quot; alt=&quot;Chrome users get Site Isolation by default to ward off Spectre attacks - Help Net Security|667&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://kangwoosun.github.io/v8/2024/11/25/v8_sandbox_escape.html&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-13.jpg&quot; alt=&quot;V8 Heap Sandbox Escape with Regexp - 1 | c0w5un’s blog|670&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;这是我认为研究现代 Chrome Exploitation 时必须重点掌握的阶段。
+因为 Chrome 的防御思路发生了变化：&lt;strong&gt;以前主要依靠进程隔离、操作系统保护和漏洞修复。现在则进一步在 JavaScript 引擎内部建立更细粒度的内存隔离。&lt;/strong&gt;&lt;/p&gt;
+&lt;h4&gt;1. MiraclePtr&lt;/h4&gt;
+&lt;p&gt;MiraclePtr 是 Chromium 推进的 UAF 缓解技术之一。
+它通过对特定类型的指针和内存分配进行保护，降低部分悬空指针被重新利用的风险。
+Google 在 2024 年发布的零日漏洞回顾中提到：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;2022 年推出 MiraclePtr。&lt;/li&gt;
+&lt;li&gt;此前已知可利用 Chrome Bug 中，UAF 占据很大比例。&lt;/li&gt;
+&lt;li&gt;2023 年首次没有发现被实战利用的 Chrome UAF 零日漏洞。
+但这里需要区分：这不代表 Chrome 不再存在 UAF，而是说明特定攻击方式受到了有效遏制。[&lt;a href=&quot;https://storage.googleapis.com/gweb-uniblog-publish-prod/documents/Year_in_Review_of_ZeroDays.pdf?utm_source=chatgpt.com&quot;&gt;Google   2024 March Investing in Exploit Mitigati&lt;/a&gt;]&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h4&gt;2. V8 Sandbox&lt;/h4&gt;
+&lt;p&gt;&lt;a href=&quot;https://www.oschina.net/news/286633/v8-engine-sandbox&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-27.jpg&quot; alt=&quot;OSCHINA - 开源 × AI · 开发者生态社区&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;V8 Sandbox 是这一时期最值得关注的安全技术之一。它的核心设计思想是：
+&lt;strong&gt;即使攻击者成功破坏 V8 Heap，也尽量不让破坏扩散到整个 Renderer 进程的地址空间。&lt;/strong&gt;
+传统情况下，V8 Heap 中的内存破坏可能进一步影响宿主进程中的其他数据结构。
+V8 Sandbox 则通过限制 V8 内部可访问的内存范围、隔离外部指针等方式，降低内存破坏的影响范围。
+其关键设计包括：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;技术&lt;/th&gt;
+&lt;th&gt;主要目的&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;Sandbox Memory Cage&lt;/td&gt;
+&lt;td&gt;限制 V8 内部内存访问范围&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Pointer Compression&lt;/td&gt;
+&lt;td&gt;缩小和管理对象指针表示&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;External Pointer Table&lt;/td&gt;
+&lt;td&gt;管理指向 Sandbox 外部的指针&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Code Pointer Table&lt;/td&gt;
+&lt;td&gt;隔离和管理代码指针&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Sandbox Checks&lt;/td&gt;
+&lt;td&gt;检查关键内存访问是否越界&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;需要特别区分：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Chrome Sandbox：进程级沙箱。&lt;/li&gt;
+&lt;li&gt;V8 Sandbox：V8 内部的内存隔离机制。
+它们不是同一个东西。
+2024 年 4 月，V8 团队宣布 V8 Sandbox 经过多年开发后不再被视为实验性安全功能，并纳入 Chrome Vulnerability Reward Program。[&lt;a href=&quot;https://v8.dev/blog/sandbox?utm_source=chatgpt.com&quot;&gt;The V8 Sandbox&lt;/a&gt;]&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h4&gt;3. Site Isolation&lt;/h4&gt;
+&lt;p&gt;Site Isolation 是另一个重要变化。
+它将不同站点的数据隔离到不同的 Renderer 进程中，降低一个站点攻破 Renderer 后直接读取其他站点数据的风险。它特别重要的背景是 Spectre 等侧信道攻击。
+Site Isolation 并不能阻止所有内存破坏，但可以改变攻击者能够访问的数据范围。&lt;/p&gt;
+&lt;h4&gt;4. 安全缓解机制的叠加&lt;/h4&gt;
+&lt;p&gt;现代 Chrome 已经形成多层防御体系：&lt;/p&gt;
+&lt;h2&gt;现代 Chrome Defense in Depth&lt;/h2&gt;
+&lt;p&gt;这意味着现代浏览器攻击通常不能只依靠一个内存破坏漏洞完成所有事情。&lt;/p&gt;
+&lt;h3&gt;第六阶段：2025-2026 年--多层隔离、复杂利用链与内存安全&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;(当前研究方向)&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://zerosecurity.org/google-introduces-v8-sandbox-to-tackle-memory-corruption-in-chrome/14171/&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-21.jpg&quot; alt=&quot;Google Introduces V8 Sandbox to Tackle Memory Corruption in Chrome&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://www.computer.org/csdl/proceedings-article/sp/2025/223600a039/21B7QrWwN20&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-28.jpg&quot; alt=&quot;CSDL | IEEE Computer Society&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;到了这个阶段，Chrome 漏洞研究的难点已经不只是寻找一个可以触发内存破坏的 Bug，而是要理解多个安全机制之间的交互。
+理解以下五个方向现代研究趋势。
+&lt;strong&gt;1. V8 Sandbox Bypass&lt;/strong&gt;
+V8 Sandbox 的出现改变了传统 V8 利用的目标。以前，V8 Heap 内存破坏可能进一步影响 Renderer 进程中的其他数据。现在，研究者还需要分析：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Sandbox 边界的正确性。&lt;/li&gt;
+&lt;li&gt;外部指针的管理。&lt;/li&gt;
+&lt;li&gt;对象引用和生命周期。&lt;/li&gt;
+&lt;li&gt;Sandbox 检查的完整性。&lt;/li&gt;
+&lt;li&gt;V8 与宿主进程之间的数据交互。
+需要强调，获得 V8 Sandbox 内部的读写能力，并不等于获得整个 Renderer 的任意读写能力，更不等于 RCE。
+&lt;strong&gt;2. Mojo IPC Exploitation&lt;/strong&gt;
+Mojo 是 Chromium 重要的进程间通信机制。它连接 Renderer、Browser、Network Service、GPU 等进程。
+现代 IPC 安全研究重点包括：&lt;/li&gt;
+&lt;li&gt;接口权限检查。&lt;/li&gt;
+&lt;li&gt;参数校验。&lt;/li&gt;
+&lt;li&gt;消息生命周期。&lt;/li&gt;
+&lt;li&gt;Handle 与对象引用管理。&lt;/li&gt;
+&lt;li&gt;不可信 Renderer 对 Browser 接口的调用边界。&lt;/li&gt;
+&lt;li&gt;不同进程之间的信任关系。
+与传统的单进程内存破坏不同，IPC 漏洞有时涉及的是设计层面的安全问题。
+&lt;strong&gt;3. JIT 与 WebAssembly&lt;/strong&gt;
+V8 的 JIT 和 WebAssembly 编译器仍然是值得重点关注的研究方向。
+尤其是：&lt;/li&gt;
+&lt;li&gt;TurboFan 优化错误。&lt;/li&gt;
+&lt;li&gt;Maglev 编译器错误。&lt;/li&gt;
+&lt;li&gt;Turboshaft IR 转换问题。&lt;/li&gt;
+&lt;li&gt;Wasm 类型系统与类型验证。&lt;/li&gt;
+&lt;li&gt;Bounds Check Elimination。&lt;/li&gt;
+&lt;li&gt;对象初始化与类型不变量。
+例如，2024 年的 CVE-2024-0517 就是 V8 中的越界写漏洞；CVE-2024-7971 则是被实战利用的 V8 类型混淆漏洞。[&lt;a href=&quot;https://cert.europa.eu/publications/security-advisories/2024-088/pdf?utm_source=chatgpt.com&quot;&gt;Chrome ZeroDay Vulnerabilities&lt;/a&gt;]
+&lt;strong&gt;4. Memory Safety 与硬件防护&lt;/strong&gt;
+现代研究也开始更多关注硬件提供的内存安全机制。例如 ARM MTE（Memory Tagging Extension），可以通过内存标签检测部分非法内存访问。
+另外，C++ 内存安全问题的长期解决方案还包括：&lt;/li&gt;
+&lt;li&gt;Rust 在新代码中的应用。&lt;/li&gt;
+&lt;li&gt;更严格的 C++ 安全规范。&lt;/li&gt;
+&lt;li&gt;智能指针与生命周期管理。&lt;/li&gt;
+&lt;li&gt;Control Flow Integrity。&lt;/li&gt;
+&lt;li&gt;更强的运行时检查。
+&lt;strong&gt;5. 从单漏洞到完整攻击链&lt;/strong&gt;
+这是现代 Chrome Exploitation 最核心的特征。
+攻击链可能涉及多个独立漏洞：&lt;/li&gt;
+&lt;/ul&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;阶段&lt;/th&gt;
+&lt;th&gt;可能涉及的技术&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;初始入口&lt;/td&gt;
+&lt;td&gt;HTML、JavaScript、WebAssembly&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Renderer RCE&lt;/td&gt;
+&lt;td&gt;V8、Blink、Skia 等漏洞&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;内存操作能力&lt;/td&gt;
+&lt;td&gt;类型混淆、UAF、OOB&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;安全机制绕过&lt;/td&gt;
+&lt;td&gt;地址泄露、Sandbox 边界问题&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Sandbox Escape&lt;/td&gt;
+&lt;td&gt;Mojo、Browser Process、GPU 等组件&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;系统权限突破&lt;/td&gt;
+&lt;td&gt;操作系统或驱动漏洞&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;这里还要区分两种目标：&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;ul&gt;
+&lt;li&gt;Browser-level Compromise：控制浏览器的高权限进程。&lt;/li&gt;
+&lt;li&gt;OS-level Compromise：进一步取得操作系统层面的执行能力或更高权限。
+两者不是同一回事。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;三、Chrome 漏洞利用技术的核心分类&lt;/h2&gt;
+&lt;p&gt;理解了历史之后，我们可以将 Chrome Exploitation 拆成几个技术领域。
+这也是我当前开展系统性研究时采用的知识体系。&lt;/p&gt;
+&lt;h3&gt;1. V8 JavaScript Engine Exploitation&lt;/h3&gt;
+&lt;p&gt;&lt;a href=&quot;https://jhalon.github.io/chrome-browser-exploitation-1/&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-29.jpg&quot; alt=&quot;Chrome Browser Exploitation, Part 1: Introduction to V8 and JavaScript Internals - Jack Hacks|695&quot; /&gt;&lt;/a&gt;
+这是最经典的研究方向。
+主要研究对象：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;技术领域&lt;/th&gt;
+&lt;th&gt;研究内容&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;V8 Heap&lt;/td&gt;
+&lt;td&gt;对象内存布局、分配和释放&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Hidden Class / Map&lt;/td&gt;
+&lt;td&gt;对象结构及类型转换&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Elements Kind&lt;/td&gt;
+&lt;td&gt;数组元素表示&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Garbage Collection&lt;/td&gt;
+&lt;td&gt;对象生命周期和内存回收&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;JIT Compiler&lt;/td&gt;
+&lt;td&gt;编译优化与类型假设&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;WebAssembly&lt;/td&gt;
+&lt;td&gt;类型系统、线性内存和编译器&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;其中三个概念尤其重要。&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;strong&gt;Map&lt;/strong&gt;&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;V8 使用 Map 描述对象的结构信息，例如对象属性布局和元素类型等。&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;如果编译器对 Map 的假设不正确，就可能导致类型混淆。&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;strong&gt;Elements Kind&lt;/strong&gt;&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;V8 根据数组元素的类型采用不同的内部表示。&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;例如，整数、浮点数和普通对象数组可能采用不同的存储策略。&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;类型转换和优化假设出现问题时，可能造成内存安全问题。&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;strong&gt;Garbage Collection&lt;/strong&gt;&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;垃圾回收负责对象的生命周期管理。&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;GC 与对象引用、指针更新以及 JIT 优化之间的交互，是研究 UAF 和对象状态错误时的重要基础。&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;h3&gt;2. Blink Exploitation&lt;/h3&gt;
+&lt;p&gt;&lt;a href=&quot;https://darker.ink/writings/Towards-richer-colors-on-the-Web&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-30.jpg&quot; alt=&quot;Towards richer colors on the Web | Darker Ink|749&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;Blink 是 Chrome 的渲染引擎。主要研究方向包括：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;DOM 对象生命周期。&lt;/li&gt;
+&lt;li&gt;CSS 解析和样式计算。&lt;/li&gt;
+&lt;li&gt;Layout Tree。&lt;/li&gt;
+&lt;li&gt;SVG 处理。&lt;/li&gt;
+&lt;li&gt;Animation。&lt;/li&gt;
+&lt;li&gt;Event Handling。&lt;/li&gt;
+&lt;li&gt;Frame 和 Document 生命周期。&lt;/li&gt;
+&lt;li&gt;C++ 与 JavaScript 对象之间的绑定。
+与 V8 不同，Blink 研究更关注 DOM、渲染对象和 C++ 对象之间的交互。
+典型漏洞包括：&lt;/li&gt;
+&lt;li&gt;Use-After-Free。&lt;/li&gt;
+&lt;li&gt;Type Confusion。&lt;/li&gt;
+&lt;li&gt;Heap Buffer Overflow。&lt;/li&gt;
+&lt;li&gt;对象生命周期管理错误。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;3. Renderer Sandbox Exploitation&lt;/h3&gt;
+&lt;p&gt;这一领域研究如何突破 Renderer 的限制，重点是理解：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Linux Namespace。&lt;/li&gt;
+&lt;li&gt;Seccomp-BPF。&lt;/li&gt;
+&lt;li&gt;Windows Integrity Level。&lt;/li&gt;
+&lt;li&gt;Windows AppContainer。&lt;/li&gt;
+&lt;li&gt;macOS Sandbox。&lt;/li&gt;
+&lt;li&gt;Chrome 自身的进程权限模型。
+这里必须结合具体操作系统分析，因为 Chrome 在 Windows、Linux、macOS 和 Android 上采用的沙箱实现并不相同。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;4. Mojo IPC Exploitation&lt;/h3&gt;
+&lt;p&gt;&lt;a href=&quot;https://medium.com/swlh/my-take-on-chrome-sandbox-escape-exploit-chain-dbf5a616eec5&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-31.jpg&quot; alt=&quot;My Take on Chrome Sandbox Escape Exploit Chain | by Adam Jordan | The Startup | Medium|807&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;这是现代 Chrome 漏洞研究中非常重要、但初学者容易忽略的方向。
+建议重点研究：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Mojo Interface。&lt;/li&gt;
+&lt;li&gt;Message Pipe。&lt;/li&gt;
+&lt;li&gt;Remote / Receiver。&lt;/li&gt;
+&lt;li&gt;Associated Interface。&lt;/li&gt;
+&lt;li&gt;Data Pipe。&lt;/li&gt;
+&lt;li&gt;Shared Buffer。&lt;/li&gt;
+&lt;li&gt;Browser-side Interface。&lt;/li&gt;
+&lt;li&gt;权限与调用方身份验证。
+理解 Mojo 的关键不是单纯理解通信协议，而是理解：
+&lt;strong&gt;一个低权限进程能够要求高权限进程执行什么操作，以及高权限进程是否正确验证了请求。&lt;/strong&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;5. GPU Process Exploitation&lt;/h3&gt;
+&lt;p&gt;&lt;a href=&quot;https://www.slideshare.net/slideshow/isolating-gpu-access-in-its-own-process/112298190&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-32.jpg&quot; alt=&quot;Isolating GPU Access in its Own Process | PDF|733&quot; /&gt;&lt;/a&gt;
+GPU Process 也是一个值得研究的攻击面。
+主要涉及：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;GPU Command Buffer。&lt;/li&gt;
+&lt;li&gt;OpenGL / Vulkan。&lt;/li&gt;
+&lt;li&gt;ANGLE。&lt;/li&gt;
+&lt;li&gt;Dawn / WebGPU。&lt;/li&gt;
+&lt;li&gt;GPU Driver。&lt;/li&gt;
+&lt;li&gt;Shared Memory。&lt;/li&gt;
+&lt;li&gt;图形资源生命周期。
+它的复杂性在于涉及浏览器代码、图形 API、驱动和操作系统多个层次。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;四、Chrome 漏洞利用发展时间线&lt;/h2&gt;
+&lt;p&gt;下面将前面提到的技术变化放在一起。&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;时间&lt;/th&gt;
+&lt;th&gt;重要变化&lt;/th&gt;
+&lt;th&gt;技术重点&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;2008-2011&lt;/td&gt;
+&lt;td&gt;Chrome 多进程与沙箱架构发展&lt;/td&gt;
+&lt;td&gt;进程隔离、内存破坏&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2012&lt;/td&gt;
+&lt;td&gt;Pwnium 2 完整 Chrome 利用&lt;/td&gt;
+&lt;td&gt;Renderer RCE + IPC Escape&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2013-2016&lt;/td&gt;
+&lt;td&gt;浏览器利用技术成熟&lt;/td&gt;
+&lt;td&gt;ASLR、DEP、ROP、堆利用&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2017-2019&lt;/td&gt;
+&lt;td&gt;V8 JIT 研究深入&lt;/td&gt;
+&lt;td&gt;Type Confusion、JIT Bug&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2020&lt;/td&gt;
+&lt;td&gt;复杂真实攻击链披露&lt;/td&gt;
+&lt;td&gt;Network Service、跨进程攻击&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2021&lt;/td&gt;
+&lt;td&gt;V8 JIT 实战利用分析&lt;/td&gt;
+&lt;td&gt;JIT Exploitation、UAF&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2022&lt;/td&gt;
+&lt;td&gt;MiraclePtr 等缓解机制推进&lt;/td&gt;
+&lt;td&gt;UAF 防护&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2023&lt;/td&gt;
+&lt;td&gt;V8 Sandbox 逐步成熟&lt;/td&gt;
+&lt;td&gt;内存隔离&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2024&lt;/td&gt;
+&lt;td&gt;V8 Sandbox 纳入 VRP&lt;/td&gt;
+&lt;td&gt;Sandbox Bypass、纵深防御&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2025-2026&lt;/td&gt;
+&lt;td&gt;多层内存安全与复杂组件交互&lt;/td&gt;
+&lt;td&gt;IPC、Wasm、JIT、内存安全&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;这里的 2025-2026 是研究趋势概括，并非声称所有相关防护在这两年才首次出现。&lt;/p&gt;
+&lt;h3&gt;五、值得长期跟踪的研究资料&lt;/h3&gt;
+&lt;p&gt;下面这些资料不是普通的 Chrome 使用文档，而是能够帮助你理解真实漏洞、源码实现和现代防御机制的研究材料。&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://forest.watch.impress.co.jp/docs/news/1228366.html&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-33.jpg&quot; alt=&quot;今後は脆弱性の指摘からキッチリ90日後に情報開示 ～GoogleのProject Zeroチームがポリシーを変更 - 窓の杜|673&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;1. Google Project Zero&lt;/strong&gt;
+真实攻击、零日漏洞、浏览器利用技术
+&lt;a href=&quot;https://projectzero.google/?utm_source=chatgpt.com&quot;&gt;Project Zero 官方研究&lt;/a&gt;
+&lt;a href=&quot;https://projectzero.google/archive.html?utm_source=chatgpt.com&quot;&gt;历史漏洞研究归档&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://chientrm.medium.com/compile-and-embed-v8-engine-in-c-application-on-macos-big-sur-48587575fddf&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-34.jpg&quot; alt=&quot;Compile and embed V8 engine in C++ application on MacOS Big Sur | by chientrm | Medium|69&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;2. V8 官方技术博客&lt;/strong&gt;
+JIT、编译器、内存管理和 Sandbox
+&lt;a href=&quot;https://v8.dev/blog?utm_source=chatgpt.com&quot;&gt;V8 Blog&lt;/a&gt;
+&lt;a href=&quot;https://v8.dev/blog/sandbox?utm_source=chatgpt.com&quot;&gt;The V8 Sandbox&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://ja.wikinews.org/wiki/%E3%83%95%E3%82%A1%E3%82%A4%E3%83%AB%3AChromium_Logo.svg&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-35.jpg&quot; alt=&quot;ファイル:Chromium Logo.svg - ウィキニュース|62&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;3. Chromium 源码与安全文档&lt;/strong&gt;
+浏览器架构、IPC、进程隔离和安全机制
+&lt;a href=&quot;https://chromium.googlesource.com/chromium/src/?utm_source=chatgpt.com&quot;&gt;Chromium Source Code&lt;/a&gt;
+&lt;a href=&quot;https://www.chromium.org/Home/chromium-security/?utm_source=chatgpt.com&quot;&gt;Chromium Security&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://securitylab.github.com/ctf/&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-36.jpg&quot; alt=&quot;Capture the flag | GitHub Security Lab|41&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;4. GitHub Security Lab&lt;/strong&gt;
+浏览器漏洞分析、C++ 内存安全和漏洞案例
+&lt;a href=&quot;https://securitylab.github.com/research/?utm_source=chatgpt.com&quot;&gt;Security Lab Research&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://www.digitalinformationworld.com/2019/10/google-improves-site-isolation-for-stronger-chrome-browser-security.html&quot;&gt;&lt;img src=&quot;/assets/posts/chrome-exploit-history-part1/chrome-exploit-37.jpg&quot; alt=&quot;Google Chrome 77 Brings Site Isolation to All Users|74&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;5. Chrome Vulnerability Reward Program&lt;/strong&gt;
+漏洞报告、奖励政策与安全研究范围
+&lt;a href=&quot;https://bughunters.google.com/?utm_source=chatgpt.com&quot;&gt;Google Bug Hunters&lt;/a&gt;&lt;/p&gt;
+&lt;h3&gt;六、建议重点精读的五篇文章&lt;/h3&gt;
+&lt;p&gt;这些文章尤其适合从历史案例进入实际技术分析：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;strong&gt;2012：Pwnium 2&lt;/strong&gt; -- Pwnium 2: results and wrap-up：理解最早期完整 Chrome 利用链的典型模式。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;2020：Chrome Exploit of Suffering&lt;/strong&gt; -- Project Zero 技术分析：理解 Network Service 和跨进程利用。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;2021：In-the-Wild Series: Chrome Exploits&lt;/strong&gt; -- Project Zero 技术分析：理解 V8 JIT 漏洞如何出现在真实攻击中。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;2021：The Fugitive in Java&lt;/strong&gt; -- GitHub Security Lab 技术分析：理解 Android Chrome 的 Browser Process UAF 和沙箱逃逸。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;2024：The V8 Sandbox&lt;/strong&gt; -- V8 官方技术分析：理解现代 V8 内存隔离机制。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;Google 的 2024 年零日漏洞与缓解机制回顾 很适合用来了解现代缓解机制对真实攻击的影响。&lt;/p&gt;
+</content:encoded></item><item><title>从 Obsidian 到 GitHub Pages：本博客的搭建过程</title><link>https://tjt001.github.io/posts/obsidian-to-github-pages/</link><guid isPermaLink="true">https://tjt001.github.io/posts/obsidian-to-github-pages/</guid><description>在 Windows 10 上使用 Jekyll Chirpy 和 GitHub Pages，低成本发布经过筛选的 Obsidian 笔记。</description><pubDate>Mon, 13 Jul 2026 00:00:00 GMT</pubDate><content:encoded>&lt;p&gt;这篇文章记录本博客从私人 Obsidian 笔记库到公开网站的完整搭建过程。目标很明确：不维护服务器，不引入数据库，只公开主动筛选过的文章，并尽量把长期成本控制在零。&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;&lt;strong&gt;公开边界&lt;/strong&gt;
+私人笔记库始终是内容源。公开仓库只包含标记为可发布的文章和文章实际引用的附件，不包含项目记录、原始资料、账号凭据或未公开的安全研究内容。&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h2&gt;最终架构&lt;/h2&gt;
+&lt;pre&gt;&lt;code&gt;flowchart LR
+    A[Obsidian 私人笔记库] --&amp;gt; B[publish true 白名单]
+    B --&amp;gt; C[Jekyll Chirpy 公开仓库]
+    C --&amp;gt; D[GitHub Actions]
+    D --&amp;gt; E[GitHub Pages]
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;这个结构把写作、筛选、构建和托管分开。即使公开仓库出现配置错误，完整私人笔记也不会被直接推送到 GitHub。&lt;/p&gt;
+&lt;h2&gt;开发环境&lt;/h2&gt;
+&lt;p&gt;搭建时使用 Windows 10，并提前安装以下工具：&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;git --version
+gh --version
+node --version
+npm --version
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;站点使用 Chirpy 7.6 主题。日常写作只需要 Obsidian、Git 和 PowerShell；Jekyll 构建由 GitHub Actions 中固定的 Ruby 3.4 环境完成，本机不需要常驻服务。&lt;/p&gt;
+&lt;h2&gt;创建公开仓库&lt;/h2&gt;
+&lt;p&gt;公开仓库使用 GitHub 用户站点的命名方式：&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;TJT001/TJT001.github.io
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;这样部署后的地址直接是：&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;https://TJT001.github.io
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;仓库从 Chirpy 官方 &lt;code&gt;chirpy-starter&lt;/code&gt; 创建，并在独立目录中维护。它不会放进私人 Obsidian Vault，也不会把整个 Vault 当作网站内容目录。&lt;/p&gt;
+&lt;h2&gt;为什么选择 Chirpy&lt;/h2&gt;
+&lt;p&gt;Chirpy 是面向技术写作的 Jekyll 主题，默认提供固定侧边栏、文章摘要列表、分类、标签、归档、全文搜索、代码高亮、目录和明暗模式。页面结构清晰，阅读体验接近传统技术博客，也不需要自行维护前端应用。&lt;/p&gt;
+&lt;h2&gt;只发布明确公开的文章&lt;/h2&gt;
+&lt;p&gt;需要公开的笔记在 frontmatter 中加入：&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;publish: true
+draft: false
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;发布采用双重限制：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;只扫描允许公开的知识领域目录。&lt;/li&gt;
+&lt;li&gt;只复制明确包含 &lt;code&gt;publish: true&lt;/code&gt; 的文章。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;新建文章模板默认使用 &lt;code&gt;publish: false&lt;/code&gt; 和 &lt;code&gt;draft: true&lt;/code&gt;。这意味着“忘记修改状态”的结果是不发布，而不是意外公开。&lt;/p&gt;
+&lt;h2&gt;图片和附件&lt;/h2&gt;
+&lt;p&gt;图片继续放在文章目录下，而不是集中放入全局附件目录：&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;文章目录/
+├─ 文章.md
+├─ 截图.png
+└─ 流程图.webp
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;发布时只复制文章实际引用的同目录附件。这样一篇文章可以连同图片整体移动或导出，也能避免把同目录之外的原始材料带到公开仓库。&lt;/p&gt;
+&lt;h2&gt;自动构建和部署&lt;/h2&gt;
+&lt;p&gt;GitHub Actions 在每次推送后执行以下流程：&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;安装 Ruby 3.4
+→ Bundler 安装 Chirpy 依赖
+→ Jekyll 构建静态文件
+→ 上传 GitHub Pages
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;博客本身是静态网站，没有服务器进程、数据库和后台管理系统。GitHub Pages 提供托管和 HTTPS，因此当前固定成本为零。&lt;/p&gt;
+&lt;h2&gt;日常发布流程&lt;/h2&gt;
+&lt;p&gt;后续发布文章只需要完成两步：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;在 Obsidian 中写完文章、检查公开边界，并设置 &lt;code&gt;publish: true&lt;/code&gt;、&lt;code&gt;draft: false&lt;/code&gt;。&lt;/li&gt;
+&lt;li&gt;双击 Vault 根目录的 &lt;code&gt;发布博客.cmd&lt;/code&gt;。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;这个入口会自动执行预检、同步、提交、拉取远程更新和推送。GitHub Actions 完成部署后，文章就会出现在公开博客中。&lt;/p&gt;
+&lt;p&gt;发布前如果想先检查文章和附件列表，可以运行 &lt;code&gt;publish-chirpy.ps1 -Preview&lt;/code&gt;。预览不会修改公开仓库。&lt;/p&gt;
+&lt;p&gt;如果文章链接到私人笔记、引用不存在的图片或包含明显的凭据格式，发布会停止。预检结果为 0 篇时也会停止，避免误清空博客。&lt;/p&gt;
+&lt;h2&gt;稳定性和成本&lt;/h2&gt;
+&lt;p&gt;这套方案没有常驻服务，故障面主要集中在依赖升级和构建配置。为减少变化：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;GitHub Actions 的 Ruby 版本固定。&lt;/li&gt;
+&lt;li&gt;Chirpy 主题限制在 7.6 系列。&lt;/li&gt;
+&lt;li&gt;内容发布与主题升级分开进行。&lt;/li&gt;
+&lt;li&gt;每次发布都保留 Git 提交历史，出现问题时可以回退。&lt;/li&gt;
+&lt;li&gt;大型视频和压缩包不直接放入博客仓库。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;对个人技术博客而言，这种方式已经覆盖写作、分类、标签、搜索、归档、版本记录和自动部署，同时保持较低的维护成本。&lt;/p&gt;
+&lt;h2&gt;小结&lt;/h2&gt;
+&lt;p&gt;本博客的核心不是把整个笔记库搬到公网，而是建立一条可控的发布通道：私人内容默认留在本地，成品文章经过检查后才进入公开仓库。本文就是这条发布链路的第一篇实际内容。&lt;/p&gt;
+</content:encoded></item></channel></rss>

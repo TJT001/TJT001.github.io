@@ -1,3 +1,17 @@
 @use "./variables.scss" as *;
 
 // put your custom CSS here!
+
+// Content images: responsive and rounded
+article img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+// Images that specify an explicit width: center them in the column
+article img[width] {
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+}
