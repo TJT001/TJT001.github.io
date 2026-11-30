@@ -1,0 +1,8 @@
+/* Global stylesheet entry.
+   Imported from Layout.astro. Order matters: main.css defines the
+   custom classes (link/expand-animation/btn-*) that markdown.css @applies. */
+@import "./main.css";
+@import "./markdown.css";
+@import "./transition.css";
+@import "./scrollbar.css";
+@import "./expressive-code.css";
