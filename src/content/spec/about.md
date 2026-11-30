@@ -1,9 +1,21 @@
-# About
-This is the demo site for [Fuwari](https://github.com/saicaca/fuwari).
+# 关于
 
-::github{repo="saicaca/fuwari"}
+这里是 **TJT001 的安全笔记**，记录我在安全研究、漏洞分析与技术学习过程中的思考与总结。
 
-> ### Sources of images used in this site
-> - [Unsplash](https://unsplash.com/)
-> - [星と少女](https://www.pixiv.net/artworks/108916539) by [Stella](https://www.pixiv.net/users/93273965)
-> - [Rabbit - v1.4 Showcase](https://civitai.com/posts/586908) by [Rabbit_YourMajesty](https://civitai.com/user/Rabbit_YourMajesty)
+## 关注方向
+
+- **Web 与客户端安全**：常见漏洞的成因、复现与利用分析
+- **漏洞挖掘与利用**：漏洞链、沙箱与缓解机制绕过等
+- **源码审计**：大型项目的攻击面梳理与缺陷定位
+- **安全工具与方法论**：调试、逆向与测试流程
+
+## 声明
+
+本站内容仅用于安全学习与研究。所有测试均在**授权范围内**进行，技术细节仅作原理分析，请勿用于未授权的目标。文中观点仅代表个人。
+
+## 关于本站
+
+使用 [Fuwari](https://github.com/saicaca/fuwari)（基于 Astro）构建，托管于 GitHub Pages。
+
+- GitHub：<https://github.com/TJT001>
+- 许可协议：CC BY-NC-SA 4.0
