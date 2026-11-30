@@ -1,1 +1,7 @@
 node_modules
+public
+dist
+.astro
+.quartz
+.quartz-cache
+.DS_Store
