@@ -27,7 +27,7 @@ Chrome 漏洞利用（Chrome Exploitation）是现代浏览器安全研究中最
 ## 一、先理解 Chrome 的安全架构
 研究 Chrome Exploitation，首先要理解 Chrome 的多进程架构。因为 Chrome 的安全机制决定了漏洞利用的难度和最终影响范围。
 
-[![Escaping the Chrome Sandbox with RIDL - Project Zero|854](https://images.openai.com/static-rsc-4/Xlt5le_-0OE2W8YEATAN9o-CdFaFBsc3T1pCGcsdSnX3ftNlE3ToRyBqmvdymHYoBYo8PVRnxwKcPvqz9Zi5DkWT_kKHhizqnE8Tq6eVued09SxdVsWzFB2Vc0GXqGqiYeMBz3eRIbSDdUIXQ8vpvA3THgAEe8Sdxtfji83W1R_JhP3v-2glcCXZBnWSKpg1?purpose=fullsize)](https://projectzero.google/2020/02/escaping-chrome-sandbox-with-ridl.html)
+[![Escaping the Chrome Sandbox with RIDL - Project Zero|854](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-01.jpg)](https://projectzero.google/2020/02/escaping-chrome-sandbox-with-ridl.html)
 
 ### 1\. Chrome 的主要进程
 
@@ -48,15 +48,15 @@ Chrome 漏洞利用（Chrome Exploitation）是现代浏览器安全研究中最
 - 受到操作系统权限和 Chrome 自身 IPC 安全机制的双重限制。
 因此，现代 Chrome 利用通常需要解决两个不同的问题：
 
-![](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/Pasted image 20261129213116.png)
+![](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-00.png)
 
 这是典型的多阶段利用模型，并非每个 Chrome 漏洞都能完成全部阶段。理解这套架构之后，再看 Chrome 漏洞利用技术的历史，就会非常清晰。
 ## 二、Chrome 漏洞利用的历史演进
 我把整个发展过程划分为六个阶段。这里的时间线不是说某种技术在某一年突然出现，而是指当时最具代表性的攻击方式和攻防重点。
 ### 第一阶段：2008-2012 年--浏览器内存破坏与早期沙箱突破
 `(早期浏览器 Exploitation)`
-[![WT-4072, Rendering Web Content at 60fps, by Vangelis Kokkevis, Antoine Labour and Brian Salomon | PDF|864](https://images.openai.com/static-rsc-4/Mw7ssfzl6vfbNtOLIl8eIrVuhk0LKZxE96sOmeXzhr529_mh5Nf0214PxUidS9CT6_p1Wl6Ac7aSj4cGePzTFN0vns0r3y0ST8apw8IwWgIGPHN-_x9HE1YeYwOTrhoi9fFAyOsNBaWXIoN74o7DLkcEzyt3yThNoZilY7aG5Rl0SwxLWzJo-sxGoE8HiXja?purpose=fullsize)](https://www.slideshare.net/slideshow/wt4072-rendering-web-content-at-60fps-by-vangelis-kokkevis-antoine-labour-and-brian-salomon/28535210) 
-[![Pinkie Pie Pwns Chrome for the Second Time to Get $60,000 - Softpedia|865](https://images.openai.com/static-rsc-4/GTCff_BIqmmP09_ZPphwqfgdrFjdatNPlG5o0qaE-WqmOo4hs5h_LsIQ6B4OcF4MhCksaYKuHQdRwLUK_F_HM0wzJgewSR-oyaCmN53MpYKSRqOMiaG7m0Fda_qCI2DZurcw--okPpN3qYeaOk6wuKqbLkmJn6-n1RLGe_C7gK87x4e5GTx5IrgAJRXcXJZF?purpose=fullsize)](https://news.softpedia.com/news/Pinkie-Pie-Pwns-Chrome-for-the-Second-Time-to-Get-60-000-298383.shtml)
+[![WT-4072, Rendering Web Content at 60fps, by Vangelis Kokkevis, Antoine Labour and Brian Salomon | PDF|864](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-02.jpg)](https://www.slideshare.net/slideshow/wt4072-rendering-web-content-at-60fps-by-vangelis-kokkevis-antoine-labour-and-brian-salomon/28535210) 
+[![Pinkie Pie Pwns Chrome for the Second Time to Get $60,000 - Softpedia|865](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-03.jpg)](https://news.softpedia.com/news/Pinkie-Pie-Pwns-Chrome-for-the-Second-Time-to-Get-60-000-298383.shtml)
 
 这是 Chrome 安全架构和早期漏洞利用技术形成的阶段，Chrome 从设计之初就采用多进程架构和沙箱机制，这使它与当时许多传统浏览器存在明显区别。
 早期攻击研究主要围绕以下漏洞类型：
@@ -89,12 +89,12 @@ Chrome 使用 V8 执行 JavaScript，V8 的优化编译器、对象布局、数�
 这一时期奠定了后来 Chrome Exploit Chain 的基本模式。
 ### 第二阶段：2013-2016 年--现代浏览器 Exploit 技术成熟
 `(现代内存利用技术形成)`
-[![Pinkie Pie Pwns Chrome for the Second Time to Get $60,000 - Softpedia](https://images.openai.com/static-rsc-4/GTCff_BIqmmP09_ZPphwqfgdrFjdatNPlG5o0qaE-WqmOo4hs5h_LsIQ6B4OcF4MhCksaYKuHQdRwLUK_F_HM0wzJgewSR-oyaCmN53MpYKSRqOMiaG7m0Fda_qCI2DZurcw--okPpN3qYeaOk6wuKqbLkmJn6-n1RLGe_C7gK87x4e5GTx5IrgAJRXcXJZF?purpose=fullsize)](https://news.softpedia.com/news/Pinkie-Pie-Pwns-Chrome-for-the-Second-Time-to-Get-60-000-298383.shtml)
+[![Pinkie Pie Pwns Chrome for the Second Time to Get $60,000 - Softpedia](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-03.jpg)](https://news.softpedia.com/news/Pinkie-Pie-Pwns-Chrome-for-the-Second-Time-to-Get-60-000-298383.shtml)
 
-[![Understanding V8's Bytecode|650](https://images.openai.com/static-rsc-4/p39vIQQqLvQUXSmMbG1Em7ohTJT-ZXz3ZOhJPTZFl-zqAHOJ7sZOy2cdPgU4jl9aNMBbVmAdgL0uYUtBcqyNb7LN2VbgqPrKGpJXR0mWcbyI2z0-NMrntNRiCIB3oIqvgmTw6TqBF4hM_c3LAWoPGbxAFnBGDN2u7Y92KchPbM5MgeoHRiN3gfGZYlPpemZx?purpose=fullsize)](https://www.fhinkel.rocks/posts/Understanding-V8-s-Bytecode)
+[![Understanding V8's Bytecode|650](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-04.jpg)](https://www.fhinkel.rocks/posts/Understanding-V8-s-Bytecode)
 
-[![Bypassing DEP using ROP | PPTX|653](https://images.openai.com/static-rsc-4/8rMCRiq_0WWsHjabGhjdtyz1Mhb_fFZ0nP9876LH9smeUoa-H6ebqebxlOpabLLO3ZtWVMOyxN30UxdsKt5rhra_PyhrnaJks9NvHf42wKPu5V6bwhPrDlCtFLf3xEto1UjFErb1T3Byw-_GmEfVsiqZAnopaaj7WHOlipAUA_XHLFokWVs9iNsWgZjY6yzb?purpose=fullsize)](https://www.slideshare.net/slideshow/bypassing-dep-using-rop/153236748)
-[![Zero Day Initiative — Announcing Pwn2Own Vancouver for 2023|637](https://images.openai.com/static-rsc-4/9axx5n8csfhW2Zff6c5eRkCePJ7n_bjZuDb_w6Z7_G2hCUu3ptCTW0aKJ0LX-6vhDuO6TAOji2tTvKIa7SsxNiqVl2RcSz6JraP20HAdh1oMdao_CcFoO6EcaA-KR7f9mN5o5_HMeNaNpK1XPCIUtlPcOa0Yf85cYYVRrKdih0MLvy-tAA4yZkrnM4RAkMuH?purpose=fullsize)](https://www.zerodayinitiative.com/blog/2023/1/11/announcing-pwn2own-vancouver-for-2023)
+[![Bypassing DEP using ROP | PPTX|653](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-05.jpg)](https://www.slideshare.net/slideshow/bypassing-dep-using-rop/153236748)
+[![Zero Day Initiative — Announcing Pwn2Own Vancouver for 2023|637](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-06.jpg)](https://www.zerodayinitiative.com/blog/2023/1/11/announcing-pwn2own-vancouver-for-2023)
 
 这一阶段的核心变化是：**攻击者不再满足于触发内存破坏，而是开始系统性研究如何绕过操作系统和浏览器的安全缓解机制。**
 #### 1\. 从简单内存破坏到 Exploit Primitive
@@ -127,15 +127,15 @@ Google 后来逐步限制 Flash 的自动运行，并在 Chrome 88（2021 年 1 
 这一阶段最重要的变化：**从单纯寻找漏洞，转向寻找漏洞之后可以获得什么能力，以及这些能力如何绕过安全缓解机制。
 ### 第三阶段：2017-2019 年--V8 JIT 成为核心攻击面
 `(V8 Exploitation 兴起)`
-[![Web Browser Anatomy – Val's Tech Blog](https://images.openai.com/static-rsc-4/byGTlGrzp0p2ZtlxGFYocMoRJLYXcg5QbXDgm8klMP6YTRmCkq482JrOUFsHlTxNHWsBUwnbwY_yrV7g5ApEEI-9QVOth62dWnHq6bGLHP_v2_tW0muy7t5fYXuuaFdNyQVlhNvX0OHRICAnvgDbegB8hHdctAqojDlI_nP5oE8MF4y9pPRlCMhRXrswxioO?purpose=fullsize)](https://valerii-udodov.com/posts/web-browser-anatomy/)
+[![Web Browser Anatomy – Val's Tech Blog](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-07.jpg)](https://valerii-udodov.com/posts/web-browser-anatomy/)
 
-[![V8 CVE-2021-21224 Renderer RCE Root Cause Analysis | s1r1us Blog|625](https://images.openai.com/static-rsc-4/k5HKaz00hsXK3It4m7tYGng9Ndnew33FBV1hju_YtmBOwDZrf_aCtvHhuquF_EentZz1168w3iRnC4sWe0QBD19akojfeHo6gxHsV40m4fLzAzUO965RpQV1dHI3TAfKoG7r_Tj6HmUkvyVgrT5YBNGpBXoz4v8Bvuhzp17bAeboLHHq9-CtO6PeEK6d5zUI?purpose=fullsize)](https://s1r1us.ninja/posts/v8-rca/)
+[![V8 CVE-2021-21224 Renderer RCE Root Cause Analysis | s1r1us Blog|625](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-08.jpg)](https://s1r1us.ninja/posts/v8-rca/)
 
-[![Problems about Math.Expm1 Bug in V8|628](https://images.openai.com/static-rsc-4/lRKbaYSIfTgciLRj2taiXNmkJt14D8PAmaA2W9bqBedHV9pRzsr2KH1FILQVYWe0lQa4SyWzJjNgex51hzwZoNeqCemNk03f4KINV0PkmvcKrwxXq83fWa5nta4fwAy9yc8afLZ4ijeE_xe1RtdnsqdmY4gSUJnZzc64bfsZijvuWMNzZaqsEI8L403KV65A?purpose=fullsize)](https://mem2019.github.io/jekyll/update/2019/09/05/Problems-About-Expm1.html)
+[![Problems about Math.Expm1 Bug in V8|628](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-09.jpg)](https://mem2019.github.io/jekyll/update/2019/09/05/Problems-About-Expm1.html)
 
-[![V8 Design History - CTF Wiki|639](https://images.openai.com/static-rsc-4/ij2_rl1n2RJkbN9vFlZMcWwEq7iVB2jusQbIy-WlFtDQMYsjUn7q4_8nlanEtbidZSznL4WjqFRjttQSdgRg9wQJaIZw5MZlZlBhtINS9q3QOOMIAUf6JlvpukGHMBFOiAYE5TDE0NY0A-offFJQn1KHD2dvXthhzGKK2l-icBTpqTxwcC_9MKGXg92_rMDp?purpose=fullsize)](https://ctf-wiki.org/pwn/browser/chrome/js-engine/history/)
+[![V8 Design History - CTF Wiki|639](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-10.jpg)](https://ctf-wiki.org/pwn/browser/chrome/js-engine/history/)
 
-[![Chrome Browser Exploitation, Part 2: Introduction to Ignition, Sparkplug and JIT Compilation via TurboFan - Jack Hacks|650](https://images.openai.com/static-rsc-4/VBdk6I_oM_ucTtDt2ykZXVCs5QfZyPwPKG60uWVfFCiqh3dcRjQIHJt9YiaAhDJ2RzmvWQcqVLVtsXc5ah5Hi1L0QxboDJOSijbkNQqmUeiez1OyItcIuZOl3qX1JjLFHYJy7-IG_iejRTvktVuhjr19Bw1fEhDVoFnafnjzgbnVb01BG_NpDjFeUxi0MX62?purpose=fullsize)](https://jhalon.github.io/chrome-browser-exploitation-2/)
+[![Chrome Browser Exploitation, Part 2: Introduction to Ignition, Sparkplug and JIT Compilation via TurboFan - Jack Hacks|650](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-11.jpg)](https://jhalon.github.io/chrome-browser-exploitation-2/)
 
 
 这是 Chrome 漏洞研究史上非常重要的转折点，研究者开始大量关注 V8 的 JIT 编译器。
@@ -175,23 +175,23 @@ Google Project Zero 在 2021 年发布的 Chrome 实战攻击分析中，详细�
 \[[In-the-Wild Series: Chrome Exploits](https://projectzero.google/2021/01/in-wild-series-chrome-exploits.html?utm_source=chatgpt.com)\]
 ### 第四阶段：2020-2021 年--真实攻击链与 JIT Exploitation 的成熟
 `(真实世界攻击案例)`
-[![Google unravels state-of-art Android and Windows exploit chains - iTnews](https://images.openai.com/static-rsc-4/gfk8eiKndwN4_LL1QC7K0xOb0mUZJHX--H_rasHcZp9Nrsg613ihlm7oC7ZkKAMLQZ9AXN6yjg7E4Qy8HB_C2T7FHeNDeZ5N_BHLZlejLpjyf6QTGWaq5HVOyCFOuhZWJbUbs_wiWWNd3SHE4JXO8Z2ZEIVOM_xr2V3LotO_95i0X_xRhuxUnpzbO7fRVAEZ?purpose=fullsize)](https://www.itnews.com.au/news/google-unravels-state-of-art-android-and-windows-exploit-chains-559699)
+[![Google unravels state-of-art Android and Windows exploit chains - iTnews](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-12.jpg)](https://www.itnews.com.au/news/google-unravels-state-of-art-android-and-windows-exploit-chains-559699)
 
-[![V8 Heap Sandbox Escape with Regexp - 1 | c0w5un’s blog](https://images.openai.com/static-rsc-4/4lwUmV_FKKwXGHKex0nDYgSg0KUSVr_8ApC1ZcPyJL8U29nCJWf1RRaQmRZxBpO_Nn2TUI90qLGzeCJqc5Ry6FWPqclEWjmEb6uM5hEHybHgAgOM3xSOfTsRbFtHnOwWmpUTdt2P1DMEx-8nrkxL8_YXWEBpFpTVguItj-9CDrUt_vLHGAXmEeX4DAhTHHq5?purpose=fullsize)](https://kangwoosun.github.io/v8/2024/11/25/v8_sandbox_escape.html)
+[![V8 Heap Sandbox Escape with Regexp - 1 | c0w5un’s blog](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-13.jpg)](https://kangwoosun.github.io/v8/2024/11/25/v8_sandbox_escape.html)
 
-[![CVE-2025–10585 Explained | Inside the Chrome V8 Zero-Day Exploit | by Motasem Hamdan | Medium](https://images.openai.com/static-rsc-4/5ACWAyYrz5uRqR-bWtzIiSaNqHyAPFhSEevOeOm6DDhH1TOVkHDprRqDKdWApbM9-kRWXkOBPRpQSNvwLGfcu028asqXQBXYTBeaLJuwtt8JZGqlr_gjxe8Lk9X2ehV1XArn3JLzT0T8K-AVj32d4CP9KztkMA0Wlv67lM3TGXWbKJ7AWCpiQ9hQ7c7O4Wih?purpose=fullsize)](https://motasemhamdan.medium.com/cve-2025-10585-explained-inside-the-chrome-v8-zero-day-exploit-e886556e668c)
+[![CVE-2025–10585 Explained | Inside the Chrome V8 Zero-Day Exploit | by Motasem Hamdan | Medium](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-14.jpg)](https://motasemhamdan.medium.com/cve-2025-10585-explained-inside-the-chrome-v8-zero-day-exploit-e886556e668c)
 
-[![My Take on Chrome Sandbox Escape Exploit Chain | by Adam Jordan | The Startup | Medium](https://images.openai.com/static-rsc-4/GIbog-APyBgDe71IW5Z2nJREBvnVUh-uefEq0HXn9OYv-YkVw5m0X71LpdfeW1GWlez9Rb1pGHnn6cuCedJgAQTexqZvP8lpfoYHccqK0rx7KuivGWP0jcT_SqvJq5kjbyW8qtY2_cC2_4wmWEwsNC-NDsXeuNCUmOYI7S1R-JvwMVyBcyh2jq5MRZAhuzCe?purpose=fullsize)](https://medium.com/swlh/my-take-on-chrome-sandbox-escape-exploit-chain-dbf5a616eec5)
+[![My Take on Chrome Sandbox Escape Exploit Chain | by Adam Jordan | The Startup | Medium](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-15.jpg)](https://medium.com/swlh/my-take-on-chrome-sandbox-escape-exploit-chain-dbf5a616eec5)
 
-[![Out of bound write in v8 javascript engine (CVE-2024-0517) - vsociety](https://images.openai.com/static-rsc-4/DUevYkkzJyROd8VgOs1wEOLrbYUNpgpHIGCaOdvfexBEx8Co0wV0uRKZe46utecudcmSUl2LYrmBJ--SriN0gSHcrZeMORxwxFbmdf0lMpGa33b2g-Z9QuEVQGDYK9B0WAyzYF0sNKvSIYHsPg46hp0tWu8z78ZFDj-jv7HtMs0DT9uoNNPlO-xJmB3PtLHS?purpose=fullsize)](https://www.vicarius.io/vsociety/posts/out-of-bound-write-in-v8-javascript-engine-cve-2024-0517)
+[![Out of bound write in v8 javascript engine (CVE-2024-0517) - vsociety](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-16.jpg)](https://www.vicarius.io/vsociety/posts/out-of-bound-write-in-v8-javascript-engine-cve-2024-0517)
 
-[![Cleanly Escaping the Chrome Sandbox - Theori BLOG](https://images.openai.com/static-rsc-4/kOmjem2JxazKb-UDNhbpf6azhpMFcn8tsttrkXcj9h4QwIkZwZzQK15naZPkCyZP7UYp8ecTQp96rxGnYtiIYJ3005CY-x6T7wAMXipYd5SY3-J6j-9BcUuQulIx8axN8ZvXtx-fBIMH4qi0dcPgcQI0XITX4fnchlHTVhelYZbsJhAkfap38ag7TVFJndLX?purpose=fullsize)](https://theori.io/blog/cleanly-escaping-the-chrome-sandbox)
+[![Cleanly Escaping the Chrome Sandbox - Theori BLOG](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-17.jpg)](https://theori.io/blog/cleanly-escaping-the-chrome-sandbox)
 
-[![In-the-Wild Series: October 2020 0-day discovery - Project Zero](https://images.openai.com/static-rsc-4/b_0tEjVhJ0OLxAL-u5NBCDRyaY3oi34K0DuLMzn62O1GOegXyxD76Ufo1dVrvn01pFM5g5ouabPpj1jA56SBdhAWo3dM8eeGKPf0Q2Rr91e5AYaQ4aL2md7hdmmcJfWjr915JyxibT5MONua1ReSIOvZxwDg64wfMW_EFZSDPLP_VofDEnRl4I8WNBNcynN1?purpose=fullsize)](https://projectzero.google/2021/03/in-wild-series-october-2020-0-day.html)
+[![In-the-Wild Series: October 2020 0-day discovery - Project Zero](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-18.jpg)](https://projectzero.google/2021/03/in-wild-series-october-2020-0-day.html)
 
-[![RCE trong Chrome: Hacker chỉ cần bạn mở trang web là đủ!](https://images.openai.com/static-rsc-4/TcSUqqPwlELmk2O1IeC3gEC_8e3Q7-AKspZRvWw2Fk5Z5RjcbdJwR9caNpH9uQvgICvp4xKJlFCNPuxE_BjWjHVAF4KWbm_SrcRzOsN0K7g3WuJfFa3cmi94t9BegkfqAYP1LQFerOIEV5Gru1ATQWbVTcPtqC9XnTBH1BXuSD8oB6FfOrZaimBPUjqOB6aO?purpose=fullsize)](https://fpt-is.com/goc-nhin-so/rce-trong-chrome-hacker/)
+[![RCE trong Chrome: Hacker chỉ cần bạn mở trang web là đủ!](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-19.jpg)](https://fpt-is.com/goc-nhin-so/rce-trong-chrome-hacker/)
 
-[![Действительно ли C++ — лучший язык, чтобы выстрелить себе в ногу? / Хабр](https://images.openai.com/static-rsc-4/hYLoISvQ-GRCsxKiar9UJhjlZmP-lcqOmVzbd4mdl6rwUoVXm9EPMZZMR4cp2YAptKam2AdWBKbZslBhwyAvlVlTEK3mKgn-r6ZE3a6FMYbdJ1ovkYgNZwPcBQdLuz6oSCQFMpqn_MGHL6u3rLadBt2rr_4SjWLHCisyvekxaD1MEKicagzmZG1219bRg9zX?purpose=fullsize)](https://habr.com/ru/companies/kaspersky/articles/787586/)
+[![Действительно ли C++ — лучший язык, чтобы выстрелить себе в ногу? / Хабр](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-20.jpg)](https://habr.com/ru/companies/kaspersky/articles/787586/)
 
 这一时期，Chrome 漏洞利用技术开始出现非常明显的专业化趋势。Project Zero 对真实攻击活动的研究尤其值得学习。
 #### 1\. 2020 年攻击活动
@@ -220,21 +220,21 @@ GitHub Security Lab 对 CVE-2021-30528 的分析，就是一个非常有代表�
 ### 第五阶段：2022-2024 年--V8 Sandbox 与纵深防御
 `(现代 Chrome 安全机制)`
 
-[![Google Introduces V8 Sandbox to Tackle Memory Corruption in Chrome](https://images.openai.com/static-rsc-4/EtX54gQx9MgVSuV9H5TKm1BSsD8WAvJJ7h7k1Oy1DlHlIqBCob2bsIo8cldRGTB796dnTU_KAW7vYFRsOXuOQmpNhInSMrTe6_z-I3PmI0cqnLaaEeI_WDYzHUCN9DwfoIb4WSXKCphm4-HlQL9f4ZSbBt8w2kYoiYGQi5rfjf7ncwm5wPTtavtuU33hputD?purpose=fullsize)](https://zerosecurity.org/google-introduces-v8-sandbox-to-tackle-memory-corruption-in-chrome/14171/)
+[![Google Introduces V8 Sandbox to Tackle Memory Corruption in Chrome](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-21.jpg)](https://zerosecurity.org/google-introduces-v8-sandbox-to-tackle-memory-corruption-in-chrome/14171/)
 
-[![PartitionAlloc. PartitionAlloc is very well documented… | by Lurkinthedark | Medium](https://images.openai.com/static-rsc-4/Mt4mT4YQARR8wObUnH9nvlrwAm4C3Q3_IhRN8Tvf5_OlOkMp1WKNMALwWxe37-11PcpO7zcjeSV25NXlevD9Agpqs4OaxzqxYIkz4ZF3cxkg5Hmj4PIig9eKGuWyEgA8Efn-mdnzPYz9Ott_okIxlK2-D5yFGLEwDbFrOT5AzGbyajjy55lvh7dgMgD-oujm?purpose=fullsize)](https://ilurkinthedark.medium.com/partitionalloc-f5887d088c8e)
+[![PartitionAlloc. PartitionAlloc is very well documented… | by Lurkinthedark | Medium](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-22.jpg)](https://ilurkinthedark.medium.com/partitionalloc-f5887d088c8e)
 
-[![An Introduction to Chrome Exploitation  - Maglev Edition ::   — uf0](https://images.openai.com/static-rsc-4/l89QEJdCZ65YvFt5wmlYwu_jwxTNkEeDqhRxrZ3_H1prNlPPmlII2R4U3H8lWNMONvl0SlitJxWeKIqRPpQGxPmYFMGWYMa2JYoi-1z5CGyft-bvrETpx3jrCwuUbx0fccvgBzy-13b35Jaiody2b7iMJ9ojLp8ov2z5mbCKZMuYy5iBx9oYMtxEtAkhrL3y?purpose=fullsize)](https://www.matteomalvica.com/blog/2024/06/05/intro-v8-exploitation-maglev/)
+[![An Introduction to Chrome Exploitation  - Maglev Edition ::   — uf0](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-23.jpg)](https://www.matteomalvica.com/blog/2024/06/05/intro-v8-exploitation-maglev/)
 
-[![\[Research\Starting Chrome Exploitation with Type Confusion 101 ^-^☆ Part 4.(EN) - hackyboiz|679](https://images.openai.com/static-rsc-4/wPdg9KuNh5rX3dbrlZzp24FybahtJeYbOXzugVnKqKYFwboTm8OpimUgGyxfXCPyGnoCR0yXqbzkSCsx5_S5tl3233QemBSf5TFEL9dM4AKF4cgc_o1ekKfevNoEawItt5XT3wl1MiQY97mq5qKh1JWUa_abuMCstu39I6kuQwniSS0myCQV4n9ukaPuwTv7?purpose=fullsize)](https://hackyboiz.github.io/2025/10/10/OUYA77/Chrome_part4/en/)
+[![\[Research\Starting Chrome Exploitation with Type Confusion 101 ^-^☆ Part 4.(EN) - hackyboiz|679](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-24.jpg)](https://hackyboiz.github.io/2025/10/10/OUYA77/Chrome_part4/en/)
 
-[![Starting Chrome Exploitation with Type Confusion 101 ^-^☆ Part 4.(EN) - hackyboiz](https://images.openai.com/static-rsc-4/yvxuelkfsRlyVpl8fiSl__c5K68PuRzP9mo3EtFCWmsapZlYP7T97F4gcM8lDX0dKh6hpAYDmdzoukozL812iIJKV7FZT26Rf-iNlZ3pPsqLPBeEiMfihc8qEnERsYzEp3czDZ9YweJAJUyl6-b54X_sUXdclTF53tmoTdtqztZ1CWmQEXAJJ4dwzKh5yEcp?purpose=fullsize)](https://hackyboiz.github.io/2025/10/10/OUYA77/Chrome_part4/en/)
+[![Starting Chrome Exploitation with Type Confusion 101 ^-^☆ Part 4.(EN) - hackyboiz](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-25.jpg)](https://hackyboiz.github.io/2025/10/10/OUYA77/Chrome_part4/en/)
 
-[![My Take on Chrome Sandbox Escape Exploit Chain | by Adam Jordan | The Startup | Medium](https://images.openai.com/static-rsc-4/GIbog-APyBgDe71IW5Z2nJREBvnVUh-uefEq0HXn9OYv-YkVw5m0X71LpdfeW1GWlez9Rb1pGHnn6cuCedJgAQTexqZvP8lpfoYHccqK0rx7KuivGWP0jcT_SqvJq5kjbyW8qtY2_cC2_4wmWEwsNC-NDsXeuNCUmOYI7S1R-JvwMVyBcyh2jq5MRZAhuzCe?purpose=fullsize)](https://medium.com/swlh/my-take-on-chrome-sandbox-escape-exploit-chain-dbf5a616eec5)
+[![My Take on Chrome Sandbox Escape Exploit Chain | by Adam Jordan | The Startup | Medium](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-15.jpg)](https://medium.com/swlh/my-take-on-chrome-sandbox-escape-exploit-chain-dbf5a616eec5)
 
-[![Chrome users get Site Isolation by default to ward off Spectre attacks - Help Net Security|667](https://images.openai.com/static-rsc-4/4iA1blk29VKFpUKdbfqtJEaZx2LR6OODaJpNjBd0vUI3CeDJwn2f-V1IdPCPbt4yWcuEi6pmtFTufV5xPBsMUy9CxkyBm5cBdpZWIUSfSS-kjlv4TcNdqIVn-GlWWpNi6ZM0PGCcgql95k-TNuABYU122APImzpn_VJj8aOxldpMpGt5GdcBGvDZxae6IxpA?purpose=fullsize)](https://www.helpnetsecurity.com/2018/07/13/chrome-67-spectre-protection/)
+[![Chrome users get Site Isolation by default to ward off Spectre attacks - Help Net Security|667](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-26.jpg)](https://www.helpnetsecurity.com/2018/07/13/chrome-67-spectre-protection/)
 
-[![V8 Heap Sandbox Escape with Regexp - 1 | c0w5un’s blog|670](https://images.openai.com/static-rsc-4/4lwUmV_FKKwXGHKex0nDYgSg0KUSVr_8ApC1ZcPyJL8U29nCJWf1RRaQmRZxBpO_Nn2TUI90qLGzeCJqc5Ry6FWPqclEWjmEb6uM5hEHybHgAgOM3xSOfTsRbFtHnOwWmpUTdt2P1DMEx-8nrkxL8_YXWEBpFpTVguItj-9CDrUt_vLHGAXmEeX4DAhTHHq5?purpose=fullsize)](https://kangwoosun.github.io/v8/2024/11/25/v8_sandbox_escape.html)
+[![V8 Heap Sandbox Escape with Regexp - 1 | c0w5un’s blog|670](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-13.jpg)](https://kangwoosun.github.io/v8/2024/11/25/v8_sandbox_escape.html)
 
 这是我认为研究现代 Chrome Exploitation 时必须重点掌握的阶段。
 因为 Chrome 的防御思路发生了变化：**以前主要依靠进程隔离、操作系统保护和漏洞修复。现在则进一步在 JavaScript 引擎内部建立更细粒度的内存隔离。**
@@ -248,7 +248,7 @@ Google 在 2024 年发布的零日漏洞回顾中提到：
 - 2023 年首次没有发现被实战利用的 Chrome UAF 零日漏洞。
 但这里需要区分：这不代表 Chrome 不再存在 UAF，而是说明特定攻击方式受到了有效遏制。\[[Google   2024 March Investing in Exploit Mitigati](https://storage.googleapis.com/gweb-uniblog-publish-prod/documents/Year_in_Review_of_ZeroDays.pdf?utm_source=chatgpt.com)\]
 #### 2\. V8 Sandbox
-[![OSCHINA - 开源 × AI · 开发者生态社区](https://images.openai.com/static-rsc-4/TvXr_JPhki8BgG1e9UDlzwpepZ8LlllO1d7zRvA6j33Bjksj1hS_bs-HRCzWYmyIxAnzkIQBScJdoEVw1hofEa7eoFdt3XWdsdF2dLR41XxYj3y2Pu9D_3oA1YzMNX1Cu-XDTNvijqQVE-qzyrt2_pzk2tz-rLQM1jhZIQBKN24DKxEInMnX9LGdWk4rJtZ7?purpose=fullsize)](https://www.oschina.net/news/286633/v8-engine-sandbox)
+[![OSCHINA - 开源 × AI · 开发者生态社区](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-27.jpg)](https://www.oschina.net/news/286633/v8-engine-sandbox)
 
 V8 Sandbox 是这一时期最值得关注的安全技术之一。它的核心设计思想是：
 **即使攻击者成功破坏 V8 Heap，也尽量不让破坏扩散到整个 Renderer 进程的地址空间。**
@@ -280,9 +280,9 @@ Site Isolation 并不能阻止所有内存破坏，但可以改变攻击者能�
 ### 第六阶段：2025-2026 年--多层隔离、复杂利用链与内存安全
 `(当前研究方向)`
 
-[![Google Introduces V8 Sandbox to Tackle Memory Corruption in Chrome](https://images.openai.com/static-rsc-4/EtX54gQx9MgVSuV9H5TKm1BSsD8WAvJJ7h7k1Oy1DlHlIqBCob2bsIo8cldRGTB796dnTU_KAW7vYFRsOXuOQmpNhInSMrTe6_z-I3PmI0cqnLaaEeI_WDYzHUCN9DwfoIb4WSXKCphm4-HlQL9f4ZSbBt8w2kYoiYGQi5rfjf7ncwm5wPTtavtuU33hputD?purpose=fullsize)](https://zerosecurity.org/google-introduces-v8-sandbox-to-tackle-memory-corruption-in-chrome/14171/)
+[![Google Introduces V8 Sandbox to Tackle Memory Corruption in Chrome](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-21.jpg)](https://zerosecurity.org/google-introduces-v8-sandbox-to-tackle-memory-corruption-in-chrome/14171/)
 
-[![CSDL | IEEE Computer Society](https://images.openai.com/static-rsc-4/iHtTYKVuQQm8Tquh_2MKlwq4LcC9GZptxhu5aDBlzZ97BQFxXc4CG1Rv59aTufWrXMSBjxrb-Db58bpPwBy2UPSlwF2XuVyMrzOdsvnUU9XZk_behHzh-X2aihffvLy5I4R_f0ZmjXwm9kUT8uR5rMxWFLZT7R5T5ko0IZk6FUiUndiOpxmfF5SpQAf9Y68V?purpose=fullsize)](https://www.computer.org/csdl/proceedings-article/sp/2025/223600a039/21B7QrWwN20)
+[![CSDL | IEEE Computer Society](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-28.jpg)](https://www.computer.org/csdl/proceedings-article/sp/2025/223600a039/21B7QrWwN20)
 
 
 到了这个阶段，Chrome 漏洞研究的难点已经不只是寻找一个可以触发内存破坏的 Bug，而是要理解多个安全机制之间的交互。
@@ -343,7 +343,7 @@ V8 的 JIT 和 WebAssembly 编译器仍然是值得重点关注的研究方向�
 理解了历史之后，我们可以将 Chrome Exploitation 拆成几个技术领域。
 这也是我当前开展系统性研究时采用的知识体系。
 ### 1\. V8 JavaScript Engine Exploitation
-[![Chrome Browser Exploitation, Part 1: Introduction to V8 and JavaScript Internals - Jack Hacks|695](https://images.openai.com/static-rsc-4/d_bxCiozxl7x2DrgfqVh3rp47Uj3WByOUCH530Wsf7zkaL8qL-cnb_GCp5vBi03ycAp2jT4yw1xDgsQxP7EouUy6tPQisAEFpd6V-tTlOcPTpnvSTcIk11r1PNNnFAEnbE5f_UHJyNpvF9vyeG1g3PkrxHuiIyAb8q-bvfbHKOgY88X2_p-I9ITVzzWXvc9i?purpose=fullsize)](https://jhalon.github.io/chrome-browser-exploitation-1/)
+[![Chrome Browser Exploitation, Part 1: Introduction to V8 and JavaScript Internals - Jack Hacks|695](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-29.jpg)](https://jhalon.github.io/chrome-browser-exploitation-1/)
 这是最经典的研究方向。
 主要研究对象：
 
@@ -367,7 +367,7 @@ V8 根据数组元素的类型采用不同的内部表示。
 垃圾回收负责对象的生命周期管理。
 GC 与对象引用、指针更新以及 JIT 优化之间的交互，是研究 UAF 和对象状态错误时的重要基础。
 ### 2\. Blink Exploitation
-[![Towards richer colors on the Web | Darker Ink|749](https://images.openai.com/static-rsc-4/5rVWhg4lcCLCduMsYPh8xLtspN62bfwceo2B0ZUMOvgtmztx3WUBr4zV2Hu53-mWHmc2cM0ghsd4E4kVw2QtU2fy42IwPDtSeEBXKoSEDX3H-tiQdYE5887h6wrkQ57ZUbTpllI9WJ9C7U91jyHs-g35FdOqSJRSJh3I5998Ie0n922EC-xecSzzN5xMYmzC?purpose=fullsize)](https://darker.ink/writings/Towards-richer-colors-on-the-Web)
+[![Towards richer colors on the Web | Darker Ink|749](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-30.jpg)](https://darker.ink/writings/Towards-richer-colors-on-the-Web)
 
 Blink 是 Chrome 的渲染引擎。主要研究方向包括：
 - DOM 对象生命周期。
@@ -394,7 +394,7 @@ Blink 是 Chrome 的渲染引擎。主要研究方向包括：
 - Chrome 自身的进程权限模型。
 这里必须结合具体操作系统分析，因为 Chrome 在 Windows、Linux、macOS 和 Android 上采用的沙箱实现并不相同。
 ### 4\. Mojo IPC Exploitation
-[![My Take on Chrome Sandbox Escape Exploit Chain | by Adam Jordan | The Startup | Medium|807](https://images.openai.com/static-rsc-4/QxvtuvVytikQegORzojMnYwHd6L6uR22H98hbm6s53Z9qcoM8rhrpwcYMZadsguX0nAfeid4GilRXN7Ciq14ifNRIwPaoDQVcwoP7Xyh0MStXNq06jPVsBYeVER-MTdvCJYVKtNt7r5YYsu_IqMESv1QnRPSCt0gf9c0Mkfa2jtREkD-GWk07doVXTAVLP65?purpose=fullsize)](https://medium.com/swlh/my-take-on-chrome-sandbox-escape-exploit-chain-dbf5a616eec5)
+[![My Take on Chrome Sandbox Escape Exploit Chain | by Adam Jordan | The Startup | Medium|807](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-31.jpg)](https://medium.com/swlh/my-take-on-chrome-sandbox-escape-exploit-chain-dbf5a616eec5)
 
 这是现代 Chrome 漏洞研究中非常重要、但初学者容易忽略的方向。
 建议重点研究：
@@ -410,7 +410,7 @@ Blink 是 Chrome 的渲染引擎。主要研究方向包括：
 理解 Mojo 的关键不是单纯理解通信协议，而是理解：
 **一个低权限进程能够要求高权限进程执行什么操作，以及高权限进程是否正确验证了请求。**
 ### 5\. GPU Process Exploitation
-[![Isolating GPU Access in its Own Process | PDF|733](https://images.openai.com/static-rsc-4/hXhnYAjADFf-T0Ry37nWxCw9Hc1Icpnr36Mymsz5TxfJiRtWdazvwV99X1WG_jxSDeZedNxseLN9h7zihAM1TPI3iTXk62NGMeWJdRxMQChIkvLvDeXEn3aNCzv9SyYVN52Ulka0Ypb4P2H34vZea_gJW1uFrdBup0I8jF-b9nrB5IYbQFe-WzFyr3eDUPgA?purpose=fullsize)](https://www.slideshare.net/slideshow/isolating-gpu-access-in-its-own-process/112298190)
+[![Isolating GPU Access in its Own Process | PDF|733](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-32.jpg)](https://www.slideshare.net/slideshow/isolating-gpu-access-in-its-own-process/112298190)
 GPU Process 也是一个值得研究的攻击面。
 主要涉及：
 - GPU Command Buffer。
@@ -441,34 +441,34 @@ GPU Process 也是一个值得研究的攻击面。
 ### 五、值得长期跟踪的研究资料
 下面这些资料不是普通的 Chrome 使用文档，而是能够帮助你理解真实漏洞、源码实现和现代防御机制的研究材料。
 
-[![今後は脆弱性の指摘からキッチリ90日後に情報開示 ～GoogleのProject Zeroチームがポリシーを変更 - 窓の杜|673](https://images.openai.com/static-rsc-4/NyZE4GoUCZxF5jB0A73MrAFWiXuol2fTznxJ0bVQ39hV9ydF3wsCqeYOYSiiMNYbOBu76bDRrLX1azHgXZBVHgHFUDjtUeGvtDLWYXZo52ZdbbnburHRaZy_Ub0IuFAJabJVzsPbT8Hiligu8uK3kKM41xoB9l-NNsrgbspxzxdrK9XdLvmjck5ApgiM-RuW?purpose=fullsize)](https://forest.watch.impress.co.jp/docs/news/1228366.html)
+[![今後は脆弱性の指摘からキッチリ90日後に情報開示 ～GoogleのProject Zeroチームがポリシーを変更 - 窓の杜|673](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-33.jpg)](https://forest.watch.impress.co.jp/docs/news/1228366.html)
 
 **1\. Google Project Zero**
 真实攻击、零日漏洞、浏览器利用技术
 [Project Zero 官方研究](https://projectzero.google/?utm_source=chatgpt.com)
 [历史漏洞研究归档](https://projectzero.google/archive.html?utm_source=chatgpt.com)
 
-[![Compile and embed V8 engine in C++ application on MacOS Big Sur | by chientrm | Medium|69](https://images.openai.com/static-rsc-4/4_yGE1KaJDJmkhM0vvILoWRN4hH1RMpCl7mcGcAfqD2Vd9kK0vGdHUV6XBtdpP6x4761oJYTzSRwNOhU4rXQoTCtlgYEcnahyOOQF1q5bOWwsWSiR2pua1i0uSmopOwX1Ww7nOeQ2KuXCQlWl-qJNtT00krro3buwmM_LWiNKTCBLbijl4f_RSMU0i-r2yGd?purpose=fullsize)](https://chientrm.medium.com/compile-and-embed-v8-engine-in-c-application-on-macos-big-sur-48587575fddf)
+[![Compile and embed V8 engine in C++ application on MacOS Big Sur | by chientrm | Medium|69](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-34.jpg)](https://chientrm.medium.com/compile-and-embed-v8-engine-in-c-application-on-macos-big-sur-48587575fddf)
 
 **2\. V8 官方技术博客**
 JIT、编译器、内存管理和 Sandbox
 [V8 Blog](https://v8.dev/blog?utm_source=chatgpt.com)
 [The V8 Sandbox](https://v8.dev/blog/sandbox?utm_source=chatgpt.com)
 
-[![ファイル:Chromium Logo.svg - ウィキニュース|62](https://images.openai.com/static-rsc-4/sylU0_5zPIwOQyHbS2bBdeCbKcmT1BuL7Lzd4Gke-TT5omA-e02NB3xkkavsgCerstkd-VkQkDq4DsD7xvWK0h4mpDCNknYO9xYJJGRf94nsnLej7m9bLKEYCrotQozS-nnm1S2k3ulboF-MSg9Jw3zg_SH_7skvpgCrYoSELITdly0gRCQTYz6sK7Dno2Pp?purpose=fullsize)](https://ja.wikinews.org/wiki/%E3%83%95%E3%82%A1%E3%82%A4%E3%83%AB%3AChromium_Logo.svg)
+[![ファイル:Chromium Logo.svg - ウィキニュース|62](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-35.jpg)](https://ja.wikinews.org/wiki/%E3%83%95%E3%82%A1%E3%82%A4%E3%83%AB%3AChromium_Logo.svg)
 
 **3\. Chromium 源码与安全文档**
 浏览器架构、IPC、进程隔离和安全机制
 [Chromium Source Code](https://chromium.googlesource.com/chromium/src/?utm_source=chatgpt.com)
 [Chromium Security](https://www.chromium.org/Home/chromium-security/?utm_source=chatgpt.com)
 
-[![Capture the flag | GitHub Security Lab|41](https://images.openai.com/static-rsc-4/8ZDlYNHZ702Y1BLoSQePPxiX3IldlOrj4ZYn9jLEXrM8mbJPHeUIAe1hvrSfEaN7lV_53j0DQVGetJVEykue8L3aer_1YR0kFrWB88HQq8YwkhLzbC8coP1I5T8HhDI5rcSYElz97kx3dAujaCUDsRq515TkMWBFNG_DwpatCNJqJW_pFZOX1KP42xbIghvT?purpose=fullsize)](https://securitylab.github.com/ctf/)
+[![Capture the flag | GitHub Security Lab|41](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-36.jpg)](https://securitylab.github.com/ctf/)
 
 **4\. GitHub Security Lab**
 浏览器漏洞分析、C++ 内存安全和漏洞案例
 [Security Lab Research](https://securitylab.github.com/research/?utm_source=chatgpt.com)
 
-[![Google Chrome 77 Brings Site Isolation to All Users|74](https://images.openai.com/static-rsc-4/6z3bA_kapqHpHbeAIDQvEZrNmJHJYnXtZpNGQBFRW-lGI4MiVh9ycD3zV4i7vHG3qKwYTDUeJhI-us0O15SFa9egje0q3tFlqISh-LukgyhknWcCa6APPt3hoZdM1jRZhOK2ZBQq7VWUFHScgO6Nfyf4163S7Cz9QYVkNuIj-k-dufXWTDHpL3vLeKf9bpXE?purpose=fullsize)](https://www.digitalinformationworld.com/2019/10/google-improves-site-isolation-for-stronger-chrome-browser-security.html)
+[![Google Chrome 77 Brings Site Isolation to All Users|74](/assets/posts/漫谈Chrome漏洞利用技术的发展演进史：从浏览器脚本攻击到完整沙箱逃逸与内核提权（Part-1）/chrome-exploit-37.jpg)](https://www.digitalinformationworld.com/2019/10/google-improves-site-isolation-for-stronger-chrome-browser-security.html)
 
 **5\. Chrome Vulnerability Reward Program**
 漏洞报告、奖励政策与安全研究范围
