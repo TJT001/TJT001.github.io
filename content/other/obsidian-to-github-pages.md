@@ -1,13 +1,14 @@
 ---
 title: 从 Obsidian 到 GitHub Pages：本博客的搭建过程
+slug: "#blog"
 description: 在 Windows 10 上使用 Jekyll Chirpy 和 GitHub Pages，低成本发布经过筛选的 Obsidian 笔记。
 date: 2026-07-13
 tags:
   - Obsidian
   - Chirpy
   - 个人知识管理
+draft: false
 ---
-
 这篇文章记录本博客从私人 Obsidian 笔记库到公开网站的完整搭建过程。目标很明确：不维护服务器，不引入数据库，只公开主动筛选过的文章，并尽量把长期成本控制在零。
 
 > **公开边界**
