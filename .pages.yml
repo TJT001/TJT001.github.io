@@ -3,19 +3,20 @@ media:
     label: 图片
     input: content/assets
     output: /assets
-    categories: [image]
-    rename: safe
+  - name: site_images
+    label: Site images
+    input: content/images
+    output: /images
 
 content:
   - name: chrome
-    label: Chrome 文章
+    label: Chrome 系列
     type: collection
     path: content/chrome
-    format: yaml-frontmatter
     subfolders: false
     filename:
       template: "{primary}.md"
-      field: slug
+      field: true
     view:
       fields: [title, description, tags, draft]
       primary: title
@@ -25,27 +26,22 @@ content:
         label: 标题
         type: string
         required: true
-
       - name: slug
-        label: 文件名（英文 slug）
+        label: 文件名 slug
         type: string
-        description: 用作 URL，建议英文/数字/连字符
+        description: 用于 URL 的 slug
         required: true
-
       - name: description
         label: 摘要
         type: text
-
       - name: tags
         label: 标签
         type: string
         list: true
-
       - name: draft
         label: 草稿
         type: boolean
         default: false
-
       - name: body
         label: 正文
         type: rich-text
@@ -59,11 +55,10 @@ content:
     label: 其他文章
     type: collection
     path: content/other
-    format: yaml-frontmatter
     subfolders: false
     filename:
       template: "{primary}.md"
-      field: slug
+      field: true
     view:
       fields: [title, description, tags, draft]
       primary: title
@@ -73,31 +68,60 @@ content:
         label: 标题
         type: string
         required: true
-
       - name: slug
-        label: 文件名（英文 slug）
+        label: 文件名 slug
         type: string
-        description: 用作 URL，建议英文/数字/连字符
+        description: 用于 URL 的 slug
         required: true
-
       - name: description
         label: 摘要
         type: text
-
+      - name: date
+        type: date
       - name: tags
         label: 标签
         type: string
         list: true
-
       - name: draft
         label: 草稿
         type: boolean
         default: false
-
       - name: body
         label: 正文
         type: rich-text
         required: true
+        options:
+          format: markdown
+          media: post_images
+          switcher: true
+
+  - name: about_page
+    label: About page
+    type: file
+    path: content/about.md
+    fields:
+      - name: title
+        type: string
+      - name: description
+        type: text
+      - name: body
+        type: rich-text
+        options:
+          format: markdown
+          media: post_images
+          switcher: true
+
+  - name: home_page
+    label: Home page
+    type: file
+    path: content/index.md
+    fields:
+      - name: title
+        type: string
+      - name: description
+        type: text
+      - name: body
+        type: rich-text
         options:
           format: markdown
           media: post_images
